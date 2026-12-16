@@ -1,0 +1,113 @@
+# Architecture Overview
+
+Breakwater Analysis is a small, pure-Python toolkit with two command-line
+entry points. It turns Blender motion-tracking data into CSV files, then
+computes the relative in-plane movement of two breakwater fragments from that
+data. There are no servers, databases, or network services.
+
+Deeper explanations live in `docs/`:
+
+- `docs/theory.md` — measurement model and mathematics.
+- `docs/architecture_analyze_breakwater.md` — analysis data flow and contracts.
+- `docs/architecture_extract_tracks.md` — Blender export flow and CSV schema.
+
+## 1. Project Structure
+
+```
+breakwater-analysis/
+├── pyproject.toml                  # Hatchling build, dependencies, console scripts
+├── uv.lock                         # UV lockfile
+├── README.md                       # Install and usage guide
+├── ARCHITECTURE.md                 # This document
+├── docs/                           # Methodology and detailed architecture notes
+└── src/breakwater_analysis/
+    ├── __init__.py                 # Package version
+    ├── extract_tracks.py           # Blender headless track exporter
+    └── analyze_breakwater.py       # Relative-movement analysis, reports and plots
+```
+
+Console scripts defined in `pyproject.toml`:
+
+| Command | Module |
+|---|---|
+| `extract-tracks` | `breakwater_analysis.extract_tracks:main` |
+| `analyze-breakwater` | `breakwater_analysis.analyze_breakwater:main` |
+
+## 2. System Diagram
+
+```
+[.blend project]
+      │
+      ▼  extract-tracks (headless Blender + embedded exporter script)
+<name>_points.csv
+      │
+      ▼  analyze-breakwater (numpy, matplotlib Agg)
+results_<name>/
+  ├── relative_movement.csv
+  ├── point_report.csv
+  ├── summary.txt
+  ├── <name>.trk
+  └── *.png plots
+```
+
+## 3. Core Components
+
+### 3.1. `extract_tracks.py` (`extract-tracks`)
+
+- Runs Blender in background mode (`blender -b ... --python ... -- <target>`)
+  with a temporary script (`EXPORTER`) executed inside Blender's Python.
+- Uses the environment variable `BLENDER` if set, otherwise `blender` on `PATH`.
+- Reads the first movie clip's tracking objects and writes one CSV row per
+  unmuted marker: `frame,time_s,track,x_px,y_px`.
+- Output is written next to the input `.blend` as `<stem>_points.csv`.
+- Standard library only; no third-party Python dependencies on the host side.
+
+### 3.2. `analyze_breakwater.py` (`analyze-breakwater`)
+
+- Single-module, function-based implementation using `numpy` and
+  `matplotlib` (forced `Agg` backend, no display required).
+- Reads `ref_*` and `mov_*` tracks from one or more `_points.csv` files.
+- Corrects camera motion using a homography by default (or similarity),
+  fits weighted rigid motion for the moving fragment, and optionally excludes
+  inconsistent points automatically.
+- Prompts on stdin per file for pixels per cm and gap angle on the reference
+  frame.
+- Writes plots, CSVs, a Tracker-compatible `.trk` file, and `summary.txt` into
+  `results_<stem>/` beside each input CSV (`results_<stem>_similarity/` for
+  similarity mode).
+
+## 4. Data Stores
+
+All state is file-based:
+
+- **Input:** `.blend` projects and generated `<stem>_points.csv` files.
+- **Output:** `results_<stem>/` directories containing the CSV reports, summary,
+  `.trk` file, and PNG plots listed above.
+
+## 5. External Integrations
+
+- **Blender:** required by `extract-tracks` to read tracked marker positions.
+- No other external services or APIs.
+
+## 6. Development & Testing
+
+- Install for use: `uv tool install .` (or `--editable` for development).
+- Project environment: `uv sync`, then `uv run analyze-breakwater ...`.
+- Python requirement: `>=3.9`.
+- There is currently no automated test suite; validation is done with manual
+  smoke tests and CSV/project checks as described in `docs/`.
+
+## 7. Project Identification
+
+Project Name: Breakwater Analysis
+Date of Last Update: 2026-12-16
+
+## 8. Glossary
+
+- **Reference fragment (`ref_*`):** Points treated as stationary; used to
+  cancel camera motion.
+- **Moving fragment (`mov_*`):** Points whose relative movement is measured
+  after camera correction.
+- **Homography / similarity:** Camera-correction models mapping points back to
+  the reference-frame view.
+- **`.trk` file:** XML file importable into Tracker for visual verification.

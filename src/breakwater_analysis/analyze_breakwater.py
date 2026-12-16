@@ -1,13 +1,13 @@
 r"""
 Relative in-plane movement of two breakwater fragments, from hand-held video.
 
-Usage:  python analyze_breakwater.py clip01_points.csv [clip02_points.csv ...]
-        (the CSV files are made from the .blend files by extract_tracks.py)
+Usage:  analyze-breakwater clip01_points.csv [clip02_points.csv ...]
+        (the CSV files are made from the .blend files by extract-tracks)
 Options:
         --method homography|similarity   camera correction (default: homography)
         --exclude ref_3,mov_2            also ignore these points
         --keep-all                       never exclude a point automatically
-Needs:  pip install numpy matplotlib
+Install: uv tool install .   (provides numpy and matplotlib)
 
 Tracks (names must start like this, numbered freely):
     ref_1 ... ref_8   points on the reference fragment (at least 6)
@@ -684,7 +684,7 @@ def analyze(source, options):
 def main():
     parser = argparse.ArgumentParser(
         description="Relative movement of two fragments from hand-held video.")
-    parser.add_argument("files", nargs="+", help="_points.csv files from extract_tracks.py")
+    parser.add_argument("files", nargs="+", help="_points.csv files from extract-tracks")
     parser.add_argument("--method", choices=["homography", "similarity"],
                         default="homography", help="camera correction")
     parser.add_argument("--exclude", default="",

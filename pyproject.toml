@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "breakwater-analysis"
+version = "0.1.0"
+description = "Extract motion tracks from Blender projects and analyse relative breakwater movement."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24",
+    "matplotlib>=3.7",
+]
+
+[project.scripts]
+analyze-breakwater = "breakwater_analysis.analyze_breakwater:main"
+extract-tracks = "breakwater_analysis.extract_tracks:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/breakwater_analysis"]

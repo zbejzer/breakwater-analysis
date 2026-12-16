@@ -19,7 +19,7 @@ sit in the same folder): `export_points_csv.py`, `export_stabilization_pixels.py
 ## 2. Usage
 
 ```
-python extract_tracks.py clip01.blend [clip02.blend ...]
+extract-tracks clip01.blend [clip02.blend ...]
 ```
 
 - Requires the `blender` executable on `PATH`, or the environment variable

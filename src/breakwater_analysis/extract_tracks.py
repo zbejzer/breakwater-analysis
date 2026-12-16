@@ -1,9 +1,9 @@
 """
 Export the motion tracks of Blender projects to CSV files.
 
-Usage:  python extract_tracks.py clip01.blend [clip02.blend ...]
+Usage:  extract-tracks clip01.blend [clip02.blend ...]
 Needs:  Blender (the "blender" command, or set the BLENDER environment
-        variable to its path). No Python packages are needed.
+        variable to its path).
 
 For each .blend file this runs Blender in the background and writes
 <name>_points.csv next to it (frame, time, track name, x and y in pixels,
@@ -99,7 +99,7 @@ def summarise(csv_path):
 
 def main():
     if len(sys.argv) < 2:
-        sys.exit("Usage: python extract_tracks.py clip01.blend [clip02.blend ...]")
+        sys.exit("Usage: extract-tracks clip01.blend [clip02.blend ...]")
     failed = []
     for arg in sys.argv[1:]:
         print(f"\n=== {arg} ===")

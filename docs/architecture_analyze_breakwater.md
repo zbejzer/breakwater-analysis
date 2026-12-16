@@ -17,7 +17,7 @@ no classes). Superseded scripts and the `first_frames.py` utility are out of sco
 ## 2. Usage
 
 ```
-python analyze_breakwater.py clip01_points.csv [clip02_points.csv ...]
+analyze-breakwater clip01_points.csv [clip02_points.csv ...]
     [--method homography|similarity]   default: homography
     [--exclude ref_3,mov_2]            ignore these points entirely
     [--keep-all]                       disable automatic exclusion
