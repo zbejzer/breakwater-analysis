@@ -1,20 +1,12 @@
 # Architecture: `extract_tracks.py`
 
-Audience: a developer or reviewing agent who needs to understand the data flow
-and structure of the script. For the analysis maths see `theory.md`; for the
-second script see `architecture_analyze_breakwater.md`.
+Audience: a developer or reviewing agent who needs to understand the data flow and structure of the script. For the analysis maths see `theory.md`; for the second script see `architecture_analyze_breakwater.md`.
 
 ## 1. Purpose and scope
 
-Turns the motion-tracking data stored inside a Blender project (`.blend`) into a
-plain CSV file, without opening Blender's interface. It does **no analysis**: it
-only reads marker positions and writes them out in pixel units.
+Turns the motion-tracking data stored inside a Blender project (`.blend`) into a plain CSV file, without opening Blender's interface. It does **no analysis**: it only reads marker positions and writes them out in pixel units.
 
-In scope: `extract_tracks.py`.
-Out of scope for this document (superseded or separate utilities that may still
-sit in the same folder): `export_points_csv.py`, `export_stabilization_pixels.py`,
-`blender_to_tracker.py`, `blender_to_tracker_pointmass.py` (all superseded), and
-`first_frames.py` (stand-alone ffmpeg helper that saves a PNG of one video frame).
+In scope: `extract_tracks.py`. Out of scope for this document (superseded or separate utilities that may still sit in the same folder): `export_points_csv.py`, `export_stabilization_pixels.py`, `blender_to_tracker.py`, `blender_to_tracker_pointmass.py` (all superseded), and `first_frames.py` (stand-alone ffmpeg helper that saves a PNG of one video frame).
 
 ## 2. Usage
 
@@ -22,11 +14,9 @@ sit in the same folder): `export_points_csv.py`, `export_stabilization_pixels.py
 extract-tracks clip01.blend [clip02.blend ...]
 ```
 
-- Requires the `blender` executable on `PATH`, or the environment variable
-  `BLENDER` set to its full path.
+- Requires the `blender` executable on `PATH`, or the environment variable `BLENDER` set to its full path.
 - Requires no third-party Python packages (standard library only).
-- Exit code `0` if every file succeeded, `1` if any failed. Failures do not stop
-  the remaining files.
+- Exit code `0` if every file succeeded, `1` if any failed. Failures do not stop the remaining files.
 
 ## 3. Data flow
 
@@ -43,10 +33,7 @@ extract-tracks clip01.blend [clip02.blend ...]
  clip01_points.csv ◄── extract_tracks.py  3. checks file exists, prints summary
 ```
 
-Two Python interpreters are involved: the user's (runs `extract_tracks.py`) and
-Blender's embedded one (runs the `EXPORTER` string). They share no memory; the
-only interface is the command line (`--` argument carrying the output path) and
-the CSV file.
+Two Python interpreters are involved: the user's (runs `extract_tracks.py`) and Blender's embedded one (runs the `EXPORTER` string). They share no memory; the only interface is the command line (`--` argument carrying the output path) and the CSV file.
 
 ## 4. Output contract: `<blend stem>_points.csv`
 
@@ -61,16 +48,10 @@ Written next to the `.blend`, UTF-8, comma separated, header row always present.
 | `y_px` | float, 4 decimals | vertical position in pixels, origin at the **top** edge, **y points down** |
 
 Properties:
-- One row per (track, frame). Rows are grouped by track, then in marker order
-  (not globally sorted by frame).
-- **Muted** markers (`marker.mute == True`) are skipped. A frame where a track has
-  no (unmuted) marker simply has no row for that track.
-- Position formula (inside Blender): marker coordinates `m.co` are normalised with
-  the origin at the **bottom-left**; the script computes
-  `x = (m.co[0] + track.offset[0]) * width`,
-  `y = (1 - m.co[1] - track.offset[1]) * height`.
-- Every track in the first tracking object set is exported, whatever its name.
-  Name filtering (`ref_`, `mov_`) happens in the analysis script.
+- One row per (track, frame). Rows are grouped by track, then in marker order (not globally sorted by frame).
+- **Muted** markers (`marker.mute == True`) are skipped. A frame where a track has no (unmuted) marker simply has no row for that track.
+- Position formula (inside Blender): marker coordinates `m.co` are normalised with the origin at the **bottom-left**; the script computes `x = (m.co[0] + track.offset[0]) * width`, `y = (1 - m.co[1] - track.offset[1]) * height`.
+- Every track in the first tracking object set is exported, whatever its name. Name filtering (`ref_`, `mov_`) happens in the analysis script.
 
 ## 5. Program structure
 
@@ -81,45 +62,26 @@ Properties:
 | `summarise(csv_path)` | Re-reads the CSV and prints counts of `ref_` / `mov_` tracks, frame range, other track names, and warnings (fewer than 6 of either group, or an empty file). |
 | `main()` | Loops over command-line files, validates the suffix (`.blend` only, so `.blend1` backups are rejected) and existence, calls the two functions, collects failures. |
 
-Error handling convention: functions signal user-facing failures with
-`sys.exit("message")`; `main()` catches `SystemExit` per file, prints the message,
-records the file as failed, and continues.
+Error handling convention: functions signal user-facing failures with `sys.exit("message")`; `main()` catches `SystemExit` per file, prints the message, records the file as failed, and continues.
 
 ### Inside Blender (`EXPORTER`)
 
 1. `clip = bpy.data.movieclips[0]`: **only the first movie clip** is used.
-2. `width, height = clip.size`; raises `RuntimeError` if either is 0
-   (typically: the video file could not be found at the path stored in the project).
-3. `fps = FPS or getattr(clip, "fps", 0) or render.fps / render.fps_base`
-   (`FPS` is a constant `None` at the top of the embedded script; the clip's own
-   rate is preferred, the scene frame rate is the fallback).
+2. `width, height = clip.size`; raises `RuntimeError` if either is 0 (typically: the video file could not be found at the path stored in the project).
+3. `fps = FPS or getattr(clip, "fps", 0) or render.fps / render.fps_base` (`FPS` is a constant `None` at the top of the embedded script; the clip's own rate is preferred, the scene frame rate is the fallback).
 4. Iterates `clip.tracking.objects` → `obj.tracks` → `track.markers` and writes rows.
 
 ## 6. External interfaces and assumptions to verify
 
-These are the places where behaviour depends on Blender and could not be tested
-here (Blender was not available; a stand-in executable that copies a prepared CSV
-was used to test the Python plumbing only).
+These are the places where behaviour depends on Blender and could not be tested here (Blender was not available; a stand-in executable that copies a prepared CSV was used to test the Python plumbing only).
 
-1. **`clip.fps` may not exist** in every Blender version, or may be `0` for image
-   sequences. The fallback is the *scene* frame rate. If the scene frame rate
-   differs from the real video frame rate, the whole time axis (and every
-   frequency/period downstream) is wrong. Nothing detects this.
-2. **`clip.size` in background mode** might be `(0, 0)` until the clip has been
-   loaded. The script raises a clear error in that case but has not been seen to
-   succeed or fail in real Blender.
-3. **`track.offset`** is added to every marker position, mirroring what Blender's
-   own stabilisation does. For normally tracked points the offset is `(0, 0)`.
-4. **`marker.frame` meaning:** treated as the clip-relative frame number
-   (1-based), independent of the scene's frame range. `time_s` is therefore zero
-   at the first clip frame.
-5. **Multiple tracking objects:** all objects' tracks are exported into one flat
-   namespace. Two tracks with the same name in different objects would be
-   merged downstream (the analysis keys by name).
-6. **`--python-exit-code 1`** is relied on to make Blender return a non-zero exit
-   status when the embedded script raises. A missing CSV is also treated as failure.
-7. The temp script is deleted automatically (`TemporaryDirectory`); the stdout of
-   Blender is captured and only the last 15 lines are shown on failure.
+1. **`clip.fps` may not exist** in every Blender version, or may be `0` for image sequences. The fallback is the *scene* frame rate. If the scene frame rate differs from the real video frame rate, the whole time axis (and every frequency/period downstream) is wrong. Nothing detects this.
+2. **`clip.size` in background mode** might be `(0, 0)` until the clip has been loaded. The script raises a clear error in that case but has not been seen to succeed or fail in real Blender.
+3. **`track.offset`** is added to every marker position, mirroring what Blender's own stabilisation does. For normally tracked points the offset is `(0, 0)`.
+4. **`marker.frame` meaning:** treated as the clip-relative frame number (1-based), independent of the scene's frame range. `time_s` is therefore zero at the first clip frame.
+5. **Multiple tracking objects:** all objects' tracks are exported into one flat namespace. Two tracks with the same name in different objects would be merged downstream (the analysis keys by name).
+6. **`--python-exit-code 1`** is relied on to make Blender return a non-zero exit status when the embedded script raises. A missing CSV is also treated as failure.
+7. The temp script is deleted automatically (`TemporaryDirectory`); the stdout of Blender is captured and only the last 15 lines are shown on failure.
 
 ## 7. Known limitations
 

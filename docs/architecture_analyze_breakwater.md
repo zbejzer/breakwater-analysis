@@ -1,18 +1,12 @@
 # Architecture: `analyze_breakwater.py`
 
-Audience: a developer or reviewing agent who needs to understand the data flow
-and structure of the script. The reasoning behind the maths is in `theory.md`;
-the CSV producer is described in `architecture_extract_tracks.md`.
+Audience: a developer or reviewing agent who needs to understand the data flow and structure of the script. The reasoning behind the maths is in `theory.md`; the CSV producer is described in `architecture_extract_tracks.md`.
 
 ## 1. Purpose and scope
 
-Reads tracked point positions from a hand-held video of two breakwater fragments
-(one reference, one moving) and computes the **movement of the moving fragment
-relative to the reference fragment** on every frame, in millimetres, plus plots
-and a text report.
+Reads tracked point positions from a hand-held video of two breakwater fragments (one reference, one moving) and computes the **movement of the moving fragment relative to the reference fragment** on every frame, in millimetres, plus plots and a text report.
 
-In scope: `analyze_breakwater.py` (about 700 lines, single file, functions only,
-no classes). Superseded scripts and the `first_frames.py` utility are out of scope.
+In scope: `analyze_breakwater.py` (about 700 lines, single file, functions only, no classes). Superseded scripts and the `first_frames.py` utility are out of scope.
 
 ## 2. Usage
 
@@ -25,8 +19,7 @@ analyze-breakwater clip01_points.csv [clip02_points.csv ...]
 
 Requires `numpy` and `matplotlib` (non-interactive `Agg` backend; no display needed).
 
-For each file the script **prompts on stdin** for two numbers (it prints which
-frame to measure them on):
+For each file the script **prompts on stdin** for two numbers (it prints which frame to measure them on):
 - `Pixels per cm` measured on the reference frame at full video resolution;
 - `Gap angle in degrees` (0 = horizontal, 90 = vertical, "/" = +45, "\" = -45).
 
@@ -34,8 +27,7 @@ A decimal comma is accepted. Exit code is `1` if any file failed.
 
 ## 3. Input contract
 
-CSV with header `frame,time_s,track,x_px,y_px` (see `architecture_extract_tracks.md`).
-Frames are 1-based Blender clip frames; y points down.
+CSV with header `frame,time_s,track,x_px,y_px` (see `architecture_extract_tracks.md`). Frames are 1-based Blender clip frames; y points down.
 
 Track-name rules (`startswith`):
 - `ref_*` points on the reference fragment (at least 6 for homography, 3 for similarity);
@@ -76,21 +68,11 @@ Track-name rules (`startswith`):
 
 ## 5. Core representations (read this before the code)
 
-- **Complex positions.** Every 2-D image point is a Python/NumPy complex number
-  `x + 1j*y` (pixels, **y down**). Rotations and similarity transforms become
-  complex multiplications. `NAN = complex(nan, nan)` marks "not tracked".
-- **`P`**: array `(n_names, nf)`, rows ordered `names = ref + mov`, columns are
-  consecutive Blender frames `f0 … f0+nf-1` (`f0 = min(times)`), NaN for missing.
-- **`idx`** maps a track name to its row; closures `rows(group)`, `template(group)`
-  and `all_present(group)` turn a list of names into row indices, the base-frame
-  positions (`tmpl[name] = tracks[name][base]`), and a boolean mask of frames on
-  which all of them are tracked.
-- **`base`**: the first frame on which **all** `ref_` and `mov_` tracks (after
-  manual `--exclude` only) are present. It defines the geometry that all other
-  frames are mapped into, and it is the frame on which the user measures the scale.
-- **`t_full`**: time per column, linearly interpolated over frames that have no
-  data at all, so plots have a complete x axis. `NaN` values in result arrays
-  break the plotted lines automatically.
+- **Complex positions.** Every 2-D image point is a Python/NumPy complex number `x + 1j*y` (pixels, **y down**). Rotations and similarity transforms become complex multiplications. `NAN = complex(nan, nan)` marks "not tracked".
+- **`P`**: array `(n_names, nf)`, rows ordered `names = ref + mov`, columns are consecutive Blender frames `f0 … f0+nf-1` (`f0 = min(times)`), NaN for missing.
+- **`idx`** maps a track name to its row; closures `rows(group)`, `template(group)` and `all_present(group)` turn a list of names into row indices, the base-frame positions (`tmpl[name] = tracks[name][base]`), and a boolean mask of frames on which all of them are tracked.
+- **`base`**: the first frame on which **all** `ref_` and `mov_` tracks (after manual `--exclude` only) are present. It defines the geometry that all other frames are mapped into, and it is the frame on which the user measures the scale.
+- **`t_full`**: time per column, linearly interpolated over frames that have no data at all, so plots have a complete x axis. `NaN` values in result arrays break the plotted lines automatically.
 - Names are sorted with `natural()` so `ref_10` follows `ref_9`.
 
 ## 6. Function reference
@@ -133,10 +115,7 @@ Track-name rules (`startswith`):
 
 ## 7. Frame-usability rule
 
-A frame enters the result only if **all active reference points** are tracked
-(needed for the camera correction) **and at least `MIN_MOV_POINTS` active moving
-points** are tracked. Unusable frames stay NaN (never interpolated or guessed).
-The report gives the share of usable frames and the longest internal gap.
+A frame enters the result only if **all active reference points** are tracked (needed for the camera correction) **and at least `MIN_MOV_POINTS` active moving points** are tracked. Unusable frames stay NaN (never interpolated or guessed). The report gives the share of usable frames and the longest internal gap.
 
 ## 8. Configuration constants (top of file)
 
@@ -164,26 +143,18 @@ The results folder is overwritten on re-run (no versioning).
 
 ## 10. Error handling and failure modes
 
-- Expected failures call `sys.exit("message")`, caught per file in `main()`:
-  wrong file type, missing file, unknown `--exclude` names, too few tracks, no frame
-  with all points, fewer than 10 usable frames, `.blend` given instead of CSV.
-- No handling of: malformed CSV rows (a bad `int()`/`float()` raises a traceback),
-  duplicated track/frame rows (last one wins), non-finite values in the CSV.
+- Expected failures call `sys.exit("message")`, caught per file in `main()`: wrong file type, missing file, unknown `--exclude` names, too few tracks, no frame with all points, fewer than 10 usable frames, `.blend` given instead of CSV.
+- No handling of: malformed CSV rows (a bad `int()`/`float()` raises a traceback), duplicated track/frame rows (last one wins), non-finite values in the CSV.
 - Prompts use `input()`; piping input works (used in testing); EOF raises `EOFError`.
 
 ## 11. Test status
 
-Tested only on **simulated** data (a planar scene, pinhole camera with hand tilt,
-height drift and roll, 8+8 points, tracker noise 0.12 px, dropouts, optionally one
-jumpy reference point and one slipping moving point), comparing the output
-against the known motion; and on the plumbing with a stand-in `blender`. Not
-tested on real footage. There are no automated unit tests in the folder.
+Tested only on **simulated** data (a planar scene, pinhole camera with hand tilt, height drift and roll, 8+8 points, tracker noise 0.12 px, dropouts, optionally one jumpy reference point and one slipping moving point), comparing the output against the known motion; and on the plumbing with a stand-in `blender`. Not tested on real footage. There are no automated unit tests in the folder.
 
 ## 12. Known limitations and suspicious spots for review
 
 1. **Frame-rate/time axis** comes entirely from the CSV (see extract script, item 1).
-2. **Scale is a single number** measured on the reference frame; the code assumes
-   the reference frame views the plane head-on and the pixel scale is uniform.
+2. **Scale is a single number** measured on the reference frame; the code assumes the reference frame views the plane head-on and the pixel scale is uniform.
 3. **No lens-distortion model**, no rolling-shutter model, no handling of points off the plane.
 4. **Exclusion heuristics** (`EXCLUDE_RATIO`, `EXCLUDE_MIN_PX`, cap of two) are tuned on simulation. Two equally bad points can mask each other (leaving one out improves the fit less than the ratio). A noisy-but-good point could be excluded when the whole group misfits by more than 0.5 px.
 5. **Weights** include correction noise that depends on a point's position, not only tracker noise (intentional, but worth a look).
