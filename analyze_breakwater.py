@@ -643,12 +643,14 @@ def analyze(source, options):
               f"  This is for a single point and uses fewer points than the real "
               f"correction, so it is cautious for the centre of the fragment.",
               "", "Movement of the moving fragment (relative to its average position):"]
-    for (title, values, unit), (peak, amp) in zip(panels, peaks + [(None, None)]):
+    for (title, values, unit), (peak, amp) in zip(panels[:3], peaks + [(None, None)]):
         v = values[used]
         line = f"  {title}: peak-to-peak {np.ptp(v):.2f} {unit}, RMS {np.std(v):.2f} {unit}"
         if peak:
             line += f", dominant period {1 / peak:.1f} s ({amp:.2f} mm)"
         lines.append(line)
+    lines.append(f"  Total distance from average position: max {np.max(total[used]):.2f} mm, "
+                 f"RMS {np.sqrt(np.mean(total[used] ** 2)):.2f} mm")
     positions = (along + 1j * across)[used]
     span = max(np.abs(positions - p).max() for p in positions)
     lines.append(f"  Largest distance between any two positions: {span:.2f} mm")
