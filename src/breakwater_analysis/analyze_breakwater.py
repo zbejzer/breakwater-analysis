@@ -33,17 +33,13 @@ The script asks for two values, both measured on the reference frame:
     pixels per cm  from the tape, at full video resolution
     gap angle      0 = horizontal, 90 = vertical, "/" = 45, "\" = -45
 
-A .trk file with the raw tracked points is written into the results folder for
-a visual check: open the video in Tracker, then File > Import > Tracker File.
 """
 import argparse
-import colorsys
 import csv
 import re
 import sys
 import warnings
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 import matplotlib
 matplotlib.use("Agg")
@@ -59,7 +55,6 @@ EXCLUDE_MIN_PX = 0.5     # fit this much better (and they misfit by >= 0.5 px)
 MAX_WEIGHT_RATIO = 10.0  # the best moving point counts at most 10x the worst
 
 COLOR = "#2a78d6"
-TRACKER = "org.opensourcephysics.cabrillo.tracker"
 
 def load(path):
     tracks, times = {}, {}
@@ -71,62 +66,6 @@ def load(path):
             tracks.setdefault(row["track"], {})[frame] = complex(
                 float(row["x_px"]), float(row["y_px"]))
     return tracks, times
-
-
-def point_mass_xml(name, data, index):
-    r, g, b = (int(255 * c) for c in
-               colorsys.hsv_to_rgb((index * 0.618034) % 1.0, 0.9, 0.9))
-    lines = [
-        '        <property name="item" type="object">',
-        f'        <object class="{TRACKER}.PointMass">',
-        '            <property name="mass" type="double">1.0</property>',
-        f'            <property name="name" type="string">{escape(name)}</property>',
-        '            <property name="color" type="object">',
-        '            <object class="java.awt.Color">',
-        f'                <property name="red" type="int">{r}</property>',
-        f'                <property name="green" type="int">{g}</property>',
-        f'                <property name="blue" type="int">{b}</property>',
-        '                <property name="alpha" type="int">255</property>',
-        '            </object>',
-        '            </property>',
-        '            <property name="footprint" type="string">Footprint.Diamond</property>',
-        '            <property name="visible" type="boolean">true</property>',
-        '            <property name="trail" type="boolean">false</property>',
-        '            <property name="framedata" type="array" '
-        f'class="[L{TRACKER}.PointMass$FrameData;">',
-    ]
-    # Frames without a marker are simply left out
-    for frame, (x, y) in sorted(data.items()):
-        lines += [
-            f'                <property name="[{frame}]" type="object">',
-            f'                <object class="{TRACKER}.PointMass$FrameData">',
-            f'                    <property name="x" type="double">{x:.6f}</property>',
-            f'                    <property name="y" type="double">{y:.6f}</property>',
-            '                </object>',
-            '                </property>',
-        ]
-    lines += [
-        '            </property>',
-        '        </object>',
-        '        </property>',
-    ]
-    return "\n".join(lines) + "\n"
-
-
-def write_trk(path, tracks):
-    """Raw tracked points as Tracker point masses, for a visual check."""
-    with open(path, "w", encoding="utf-8") as f:
-        f.write('<?xml version="1.0" encoding="UTF-8"?>\n')
-        f.write(f'<object class="{TRACKER}.TrackerPanel">\n')
-        f.write('    <property name="tracks" type="collection" '
-                'class="java.util.ArrayList">\n')
-        for index, (name, points) in enumerate(sorted(tracks.items())):
-            # Tracker counts video frames from 0, Blender from 1
-            data = {frame - 1: (p.real, p.imag)
-                    for frame, p in points.items() if frame >= 1}
-            if data:
-                f.write(point_mass_xml(name, data, index))
-        f.write('    </property>\n</object>\n')
 
 
 def ask(prompt, positive=False):
@@ -507,7 +446,6 @@ def analyze(source, options):
     suffix = "" if method == "homography" else "_similarity"
     out = source.parent / f"results_{source.stem}{suffix}"
     out.mkdir(exist_ok=True)
-    write_trk(out / f"{source.stem}.trk", tracks)
 
     with open(out / "relative_movement.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

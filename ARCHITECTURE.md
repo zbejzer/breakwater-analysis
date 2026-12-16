@@ -46,7 +46,6 @@ results_<name>/
   ├── relative_movement.csv
   ├── point_report.csv
   ├── summary.txt
-  ├── <name>.trk
   └── *.png plots
 ```
 
@@ -72,9 +71,8 @@ results_<name>/
   inconsistent points automatically.
 - Prompts on stdin per file for pixels per cm and gap angle on the reference
   frame.
-- Writes plots, CSVs, a Tracker-compatible `.trk` file, and `summary.txt` into
-  `results_<stem>/` beside each input CSV (`results_<stem>_similarity/` for
-  similarity mode).
+- Writes plots, CSVs, and `summary.txt` into `results_<stem>/` beside each
+  input CSV (`results_<stem>_similarity/` for similarity mode).
 
 ## 4. Data Stores
 
@@ -82,7 +80,7 @@ All state is file-based:
 
 - **Input:** `.blend` projects and generated `<stem>_points.csv` files.
 - **Output:** `results_<stem>/` directories containing the CSV reports, summary,
-  `.trk` file, and PNG plots listed above.
+  and PNG plots listed above.
 
 ## 5. External Integrations
 
@@ -110,4 +108,3 @@ Date of Last Update: 2026-12-16
   after camera correction.
 - **Homography / similarity:** Camera-correction models mapping points back to
   the reference-frame view.
-- **`.trk` file:** XML file importable into Tracker for visual verification.

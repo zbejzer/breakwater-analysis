@@ -40,7 +40,7 @@ Frames are 1-based Blender clip frames; y points down.
 Track-name rules (`startswith`):
 - `ref_*` points on the reference fragment (at least 6 for homography, 3 for similarity);
 - `mov_*` points on the moving fragment (at least 6);
-- anything else (for example old `check_*` tracks) is **ignored** but still written to the `.trk` file.
+- anything else (for example old `check_*` tracks) is **ignored**.
 
 ## 4. Data flow
 
@@ -71,8 +71,7 @@ Track-name rules (`startswith`):
     │
     ▼
  files: relative_movement.csv, point_report.csv, summary.txt,
-        movement_vs_time.png, path.png, spectrum.png, point_quality.png,
-        <stem>.trk
+        movement_vs_time.png, path.png, spectrum.png, point_quality.png
 ```
 
 ## 5. Core representations (read this before the code)
@@ -114,9 +113,7 @@ Track-name rules (`startswith`):
 
 ### I/O helpers
 
-`load(path)`, `write_trk(path, tracks)` + `point_mass_xml(...)` (Tracker project
-file of the **raw** tracks, frames converted to Tracker's 0-based numbering),
-`ask(prompt, positive)` (validated numeric stdin prompt).
+`load(path)`, `ask(prompt, positive)` (validated numeric stdin prompt).
 
 ### `analyze(source, options)`: stage by stage
 
@@ -162,7 +159,6 @@ These thresholds were chosen from simulations (see §11); they are heuristics.
 | `point_report.csv` | per point: group, excluded, `error_mm`, `jitter_px`, `weight`, `frames_tracked_pct` |
 | `summary.txt` | the printed report |
 | `movement_vs_time.png`, `path.png`, `spectrum.png`, `point_quality.png` | plots |
-| `<stem>.trk` | raw tracks as Tracker point masses (all tracks in the CSV) |
 
 The results folder is overwritten on re-run (no versioning).
 
