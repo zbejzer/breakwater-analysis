@@ -61,7 +61,7 @@ results_<name>/
 - Single-module, function-based implementation using `numpy` and `matplotlib` (forced `Agg` backend, no display required).
 - Reads `ref_*` and `mov_*` tracks from one or more `_points.csv` files.
 - Corrects camera motion using a homography by default (or similarity), fits weighted rigid motion for the moving fragment, and optionally excludes inconsistent points automatically.
-- Prompts on stdin per file for pixels per cm and gap angle on the reference frame.
+- Reads pixels per cm and gap angle from `<blend name>_config.json` beside each CSV by default, or from the file passed with `--config`.
 - Writes plots, CSVs, and `summary.txt` into `results_<stem>/` beside each input CSV (`results_<stem>_similarity/` for similarity mode).
 
 ## 4. Data Stores

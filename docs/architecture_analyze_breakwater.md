@@ -12,6 +12,7 @@ In scope: `analyze_breakwater.py` (about 700 lines, single file, functions only,
 
 ```
 analyze-breakwater clip01_points.csv [clip02_points.csv ...]
+    [--config config.json]             default: <blend name>_config.json beside each CSV
     [--method homography|similarity]   default: homography
     [--exclude ref_3,mov_2]            ignore these points entirely
     [--keep-all]                       disable automatic exclusion
@@ -19,11 +20,7 @@ analyze-breakwater clip01_points.csv [clip02_points.csv ...]
 
 Requires `numpy` and `matplotlib` (non-interactive `Agg` backend; no display needed).
 
-For each file the script **prompts on stdin** for two numbers (it prints which frame to measure them on):
-- `Pixels per cm` measured on the reference frame at full video resolution;
-- `Gap angle in degrees` (0 = horizontal, 90 = vertical, "/" = +45, "\" = -45).
-
-A decimal comma is accepted. Exit code is `1` if any file failed.
+Scale and gap angle are read from a JSON config file with keys `pixels_per_cm` (measured on the reference frame at full video resolution, must be positive) and `gap_angle_deg` (0 = horizontal, 90 = vertical, "/" = +45, "\" = -45). By default the config is `<blend name>_config.json` beside each CSV (for `clip01_points.csv`, `clip01_config.json`); `--config` overrides it for all input files. For each file the script prints which reference frame those values refer to. Exit code is `1` if any file failed.
 
 ## 3. Input contract
 
@@ -41,7 +38,7 @@ Track-name rules (`startswith`):
     │ load()
     ▼
  tracks{name:{frame:complex}}, times{frame:seconds}
-    │ choose points, find reference frame "base", ask() for scale and gap angle
+    │ choose points, find reference frame "base", apply config scale and gap angle
     ▼
  P  [n_points × n_frames] complex positions, NaN = not tracked
     │
@@ -95,12 +92,12 @@ Track-name rules (`startswith`):
 
 ### I/O helpers
 
-`load(path)`, `ask(prompt, positive)` (validated numeric stdin prompt).
+`default_config_path(source)` (`<blend name>_config.json` beside the CSV), `load(path)`, `load_config(path)` (reads and validates `pixels_per_cm` and `gap_angle_deg` from JSON).
 
 ### `analyze(source, options)`: stage by stage
 
 1. **Validate input**: `.blend` is rejected with a hint to run `extract_tracks.py`; only `.csv` accepted.
-2. **Select points**: apply `--exclude`, split into `ref`/`mov`, enforce minimum counts, find `base` (error if no frame has all points), print the frame to measure on, prompt for scale and gap angle. `mm_per_px = 10 / pixels_per_cm`.
+2. **Select points**: apply `--exclude`, split into `ref`/`mov`, enforce minimum counts, find `base` (error if no frame has all points), print the reference frame, use the resolved config scale and gap angle. `mm_per_px = 10 / pixels_per_cm`.
 3. **Build arrays**: `frames`, `t_full`, `P`, `tmpl`.
 4. **Gap axes**: `along_axis = exp(-1j·angle)`; `across_axis = along_axis·1j`, sign flipped so that it points from the reference centroid towards the moving centroid (computed over all points at this stage).
 5. **Reference exclusion loop** (skipped with `--keep-all`): while more than the minimum are left and fewer than `MAX_EXCLUDED` removed, evaluate `pick_by_removal` using `correction_misfit` on at most ~400 evenly spaced frames. After the loop, compute final leave-one-out errors (`ref_errors`) and the frame mask `ok`.
@@ -143,9 +140,8 @@ The results folder is overwritten on re-run (no versioning).
 
 ## 10. Error handling and failure modes
 
-- Expected failures call `sys.exit("message")`, caught per file in `main()`: wrong file type, missing file, unknown `--exclude` names, too few tracks, no frame with all points, fewer than 10 usable frames, `.blend` given instead of CSV.
+- Expected failures call `sys.exit("message")`, caught per file in `main()`: missing or invalid config file, wrong file type, missing file, unknown `--exclude` names, too few tracks, no frame with all points, fewer than 10 usable frames, `.blend` given instead of CSV.
 - No handling of: malformed CSV rows (a bad `int()`/`float()` raises a traceback), duplicated track/frame rows (last one wins), non-finite values in the CSV.
-- Prompts use `input()`; piping input works (used in testing); EOF raises `EOFError`.
 
 ## 11. Test status
 

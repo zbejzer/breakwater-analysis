@@ -4,6 +4,7 @@ Relative in-plane movement of two breakwater fragments, from hand-held video.
 Usage:  analyze-breakwater clip01_points.csv [clip02_points.csv ...]
         (the CSV files are made from the .blend files by extract-tracks)
 Options:
+        --config config.json             JSON config (default: <blend name>_config.json beside CSV)
         --method homography|similarity   camera correction (default: homography)
         --exclude ref_3,mov_2            also ignore these points
         --keep-all                       never exclude a point automatically
@@ -29,13 +30,21 @@ How it works
 A frame is only used if all (remaining) ref_ points and at least 6 mov_ points
 are tracked on it. Frames that fail this are left out, never guessed.
 
-The script asks for two values, both measured on the reference frame:
-    pixels per cm  from the tape, at full video resolution
-    gap angle      0 = horizontal, 90 = vertical, "/" = 45, "\" = -45
+Two values are read from a JSON config file, both measured on the reference
+frame. By default it is the file with the same name as the .blend project
+next to the CSV (clip01_points.csv -> clip01_config.json); --config overrides it:
+    pixels_per_cm   pixels per cm from the tape, at full video resolution
+    gap_angle_deg   0 = horizontal, 90 = vertical, "/" = 45, "\" = -45
 
+Example config.json:
+    {
+      "pixels_per_cm": 43.5,
+      "gap_angle_deg": -12.0
+    }
 """
 import argparse
 import csv
+import json
 import re
 import sys
 import warnings
@@ -56,6 +65,14 @@ MAX_WEIGHT_RATIO = 10.0  # the best moving point counts at most 10x the worst
 
 COLOR = "#2a78d6"
 
+def default_config_path(source):
+    """Return <blend name>_config.json next to the exported _points.csv file."""
+    stem = source.stem
+    if stem.endswith("_points"):
+        stem = stem[:-len("_points")]
+    return source.with_name(stem + "_config.json")
+
+
 def load(path):
     tracks, times = {}, {}
     with open(path, newline="", encoding="utf-8") as f:
@@ -68,17 +85,33 @@ def load(path):
     return tracks, times
 
 
-def ask(prompt, positive=False):
-    """Read a number from the terminal; a decimal comma is accepted."""
-    while True:
-        try:
-            value = float(input(prompt).strip().replace(",", "."))
-        except ValueError:
-            print("Please enter a number.")
-            continue
-        if np.isfinite(value) and (value > 0 or not positive):
-            return value
-        print("The value must be greater than zero.")
+def load_config(path):
+    """Read pixels_per_cm and gap_angle_deg from a JSON config file."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        sys.exit(f"Config file not found: {path}")
+    except (OSError, json.JSONDecodeError) as error:
+        sys.exit(f"Could not read config file {path}: {error}")
+    if not isinstance(data, dict):
+        sys.exit(f"Config file {path} must contain a JSON object")
+    expected = {"pixels_per_cm", "gap_angle_deg"}
+    missing = sorted(expected - data.keys())
+    unknown = sorted(data.keys() - expected)
+    if missing:
+        sys.exit(f"Config file {path} is missing: {', '.join(missing)}")
+    if unknown:
+        sys.exit(f"Config file {path} has unknown keys: {', '.join(unknown)}")
+    for key in sorted(expected):
+        value = data[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            sys.exit(f"Config file {path}: {key} must be a number")
+        if not np.isfinite(value):
+            sys.exit(f"Config file {path}: {key} must be finite")
+    pixels_per_cm = float(data["pixels_per_cm"])
+    if pixels_per_cm <= 0:
+        sys.exit(f"Config file {path}: pixels_per_cm must be greater than zero")
+    return pixels_per_cm, float(data["gap_angle_deg"])
 
 # ---- Geometry and statistics -----------------------------------------------
 # Image positions are complex numbers x + iy (y points down). NaN = not tracked.
@@ -263,6 +296,8 @@ def analyze(source, options):
         sys.exit(f"Expected a .csv file, got {source.name}")
     if not source.exists():
         sys.exit(f"File not found: {source}")
+    config_path = options.config if options.config is not None else default_config_path(source)
+    pixels_per_cm, gap_angle = load_config(config_path)
     tracks, times = load(source)
 
     # ---- Which points ------------------------------------------------------
@@ -290,9 +325,7 @@ def analyze(source, options):
         sys.exit("No frame has all ref_ and mov_ points tracked at once. "
                  f"Points with the fewest frames: {shortest}")
     base = min(complete)
-    print(f"{source.name}: measure on frame {base} (Blender frame number)")
-    pixels_per_cm = ask("Pixels per cm: ", positive=True)
-    gap_angle = ask("Gap angle in degrees: ")
+    print(f"{source.name}: reference frame is {base} (Blender frame number)")
     mm_per_px = 10.0 / pixels_per_cm
 
     # ---- Arrays: one column per frame, NaN where a point is not tracked -----
@@ -623,6 +656,9 @@ def main():
     parser = argparse.ArgumentParser(
         description="Relative movement of two fragments from hand-held video.")
     parser.add_argument("files", nargs="+", help="_points.csv files from extract-tracks")
+    parser.add_argument("--config", type=Path, default=None,
+                        help="JSON file with pixels_per_cm and gap_angle_deg "
+                             "(default: <blend name>_config.json next to each CSV)")
     parser.add_argument("--method", choices=["homography", "similarity"],
                         default="homography", help="camera correction")
     parser.add_argument("--exclude", default="",

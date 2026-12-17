@@ -40,15 +40,30 @@ Extract tracks (requires Blender on `PATH`, or set `BLENDER` to the Blender exec
 extract-tracks clip01.blend [clip02.blend ...]
 ```
 
+### Config JSON template
+
+Create a JSON config file next to the exported CSV, named after the `.blend` file with a `_config` suffix (`clip01.blend` -> `clip01_config.json`):
+
+```json
+{
+  "pixels_per_cm": 43.5,
+  "gap_angle_deg": -12.0
+}
+```
+
+- `pixels_per_cm`: pixels per cm from the tape, at full video resolution (must be greater than zero).
+- `gap_angle_deg`: gap direction in degrees: `0` = horizontal, `90` = vertical, `"/"` = `45`, `"\"` = `-45`.
+
 Analyse the exported CSV files:
 
 ```bash
 analyze-breakwater clip01_points.csv [clip02_points.csv ...] \
+    [--config config.json] \
     [--method homography|similarity] \
     [--exclude ref_3,mov_2] \
     [--keep-all]
 ```
 
-The analysis prompts for pixels per cm and gap angle on the reference frame and writes results beside the input CSV in a `results_<name>` folder.
+By default the analysis loads `<blend name>_config.json` beside each CSV (for `clip01_points.csv`, that is `clip01_config.json`); pass `--config` to use a different file for all inputs. Results are written beside the input CSV in a `results_<name>` folder.
 
 See `docs/` and `ARCHITECTURE.md` for the methodology and architecture notes.
