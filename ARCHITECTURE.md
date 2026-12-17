@@ -19,23 +19,30 @@ breakwater-analysis/
 ├── docs/                           # Methodology and detailed architecture notes
 └── src/breakwater_analysis/
     ├── __init__.py                 # Package version
-    ├── extract_tracks.py           # Blender headless track exporter
-    └── analyze_breakwater.py       # Relative-movement analysis, reports and plots
+    ├── analysis/                   # Relative-movement analysis
+    │   ├── __init__.py
+    │   ├── __main__.py             # `python -m breakwater_analysis.analysis`
+    │   └── cli.py                  # CLI, reports and plots (single file for now)
+    └── extraction/                 # Blender track extraction
+        ├── __init__.py
+        ├── __main__.py             # `python -m breakwater_analysis.extraction`
+        ├── cli.py                  # Host-side CLI and Blender subprocess handling
+        └── blender_exporter.py     # Script executed inside Blender
 ```
 
 Console scripts defined in `pyproject.toml`:
 
 | Command              | Module                                        |
 | -------------------- | --------------------------------------------- |
-| `extract-tracks`     | `breakwater_analysis.extract_tracks:main`     |
-| `analyze-breakwater` | `breakwater_analysis.analyze_breakwater:main` |
+| `extract-tracks`     | `breakwater_analysis.extraction.cli:main`    |
+| `analyze-breakwater` | `breakwater_analysis.analysis.cli:main`        |
 
 ## 2. System Diagram
 
 ```
 [.blend project]
       │
-      ▼  extract-tracks (headless Blender + embedded exporter script)
+      ▼  extract-tracks (headless Blender + blender_exporter.py)
 <name>_points.csv
       │
       ▼  analyze-breakwater (numpy, matplotlib Agg)
@@ -48,17 +55,19 @@ results_<name>/
 
 ## 3. Core Components
 
-### 3.1. `extract_tracks.py` (`extract-tracks`)
+### 3.1. `extraction/` (`extract-tracks`)
 
-- Runs Blender in background mode (`blender -b ... --python ... -- <target>`) with a temporary script (`EXPORTER`) executed inside Blender's Python.
+- Host-side CLI in `extraction/cli.py`; `extraction/__main__.py` also supports `python -m breakwater_analysis.extraction`.
+- Runs Blender in background mode (`blender -b ... --python ... -- <target>`) with the bundled `extraction/blender_exporter.py` located via `importlib.resources` and executed inside Blender's Python.
+- `extraction/blender_exporter.py` is self-contained (stdlib + `bpy` only) and never imported by host code.
 - Uses the environment variable `BLENDER` if set, otherwise `blender` on `PATH`.
 - Reads the first movie clip's tracking objects and writes one CSV row per unmuted marker: `frame,time_s,track,x_px,y_px`.
 - Output is written next to the input `.blend` as `<stem>_points.csv`.
 - Standard library only; no third-party Python dependencies on the host side.
 
-### 3.2. `analyze_breakwater.py` (`analyze-breakwater`)
+### 3.2. `analysis/` (`analyze-breakwater`)
 
-- Single-module, function-based implementation using `numpy` and `matplotlib` (forced `Agg` backend, no display required).
+- Host-side CLI in `analysis/cli.py`; `analysis/__main__.py` also supports `python -m breakwater_analysis.analysis`. Currently a single-module, function-based implementation using `numpy` and `matplotlib` (forced `Agg` backend, no display required).
 - Reads `ref_*` and `mov_*` tracks from one or more `_points.csv` files.
 - Corrects camera motion using a homography by default (or similarity), fits weighted rigid motion for the moving fragment, and optionally excludes inconsistent points automatically.
 - Reads pixels per cm and gap angle from `<blend name>_config.json` beside each CSV by default, or from the file passed with `--config`.

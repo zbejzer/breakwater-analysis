@@ -6,8 +6,8 @@ Tools for turning tracked points in Blender `.blend` projects into CSV files and
 
 | Installed command | Backing script | Purpose |
 | --- | --- | --- |
-| `extract-tracks` | `extract_tracks.py` | Export tracks from `.blend` files to `<name>_points.csv` |
-| `analyze-breakwater` | `analyze_breakwater.py` | Analyse `_points.csv` files and write plots/reports |
+| `extract-tracks` | `extraction/cli.py`, `extraction/blender_exporter.py` | Export tracks from `.blend` files to `<name>_points.csv` |
+| `analyze-breakwater` | `analysis/cli.py` | Analyse `_points.csv` files and write plots/reports |
 
 ## Install with uv
 
@@ -40,6 +40,8 @@ Extract tracks (requires Blender on `PATH`, or set `BLENDER` to the Blender exec
 extract-tracks clip01.blend [clip02.blend ...]
 ```
 
+The same command can also be run as `python -m breakwater_analysis.extraction`.
+
 ### Config JSON template
 
 Create a JSON config file next to the exported CSV, named after the `.blend` file with a `_config` suffix (`clip01.blend` -> `clip01_config.json`):
@@ -64,6 +66,6 @@ analyze-breakwater clip01_points.csv [clip02_points.csv ...] \
     [--keep-all]
 ```
 
-By default the analysis loads `<blend name>_config.json` beside each CSV (for `clip01_points.csv`, that is `clip01_config.json`); pass `--config` to use a different file for all inputs. Results are written beside the input CSV in a `results_<name>` folder.
+By default the analysis loads `<blend name>_config.json` beside each CSV (for `clip01_points.csv`, that is `clip01_config.json`); pass `--config` to use a different file for all inputs. Results are written beside the input CSV in a `results_<name>` folder. The analysis can also be run as `python -m breakwater_analysis.analysis`.
 
 See `docs/` and `ARCHITECTURE.md` for the methodology and architecture notes.

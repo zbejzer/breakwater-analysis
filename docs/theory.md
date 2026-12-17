@@ -1,4 +1,4 @@
-# Theory and methodology: `analyze_breakwater.py`
+# Theory and methodology: analysis package
 
 Audience: someone who needs to understand **what** is computed and **why**, to judge whether the method is sound. Implementation structure is in `architecture_analyze_breakwater.md`.
 

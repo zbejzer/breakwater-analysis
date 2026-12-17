@@ -1,4 +1,4 @@
-# Architecture: `extract_tracks.py`
+# Architecture: extraction package
 
 Audience: a developer or reviewing agent who needs to understand the data flow and structure of the script. For the analysis maths see `theory.md`; for the second script see `architecture_analyze_breakwater.md`.
 
@@ -6,12 +6,13 @@ Audience: a developer or reviewing agent who needs to understand the data flow a
 
 Turns the motion-tracking data stored inside a Blender project (`.blend`) into a plain CSV file, without opening Blender's interface. It does **no analysis**: it only reads marker positions and writes them out in pixel units.
 
-In scope: `extract_tracks.py`. Out of scope for this document (superseded or separate utilities that may still sit in the same folder): `export_points_csv.py`, `export_stabilization_pixels.py`, `blender_to_tracker.py`, `blender_to_tracker_pointmass.py` (all superseded), and `first_frames.py` (stand-alone ffmpeg helper that saves a PNG of one video frame).
+In scope: `src/breakwater_analysis/extraction/` (`cli.py`, `blender_exporter.py`, `__init__.py`, and `__main__.py`). Out of scope: the analysis package.
 
 ## 2. Usage
 
 ```
 extract-tracks clip01.blend [clip02.blend ...]
+python -m breakwater_analysis.extraction clip01.blend [clip02.blend ...]
 ```
 
 - Requires the `blender` executable on `PATH`, or the environment variable `BLENDER` set to its full path.
@@ -21,19 +22,19 @@ extract-tracks clip01.blend [clip02.blend ...]
 ## 3. Data flow
 
 ```
- clip01.blend ──► extract_tracks.py (system Python)
-                      │  1. writes EXPORTER source to a temp file
+ clip01.blend ──► extraction/cli.py (system Python)
+                      │  1. locates the bundled blender_exporter.py
                       │  2. runs: blender -b clip01.blend --python-exit-code 1
-                      │           --python <temp>/export_tracks.py -- <target.csv>
+                      │           --python <...>/blender_exporter.py -- <target.csv>
                       ▼
                   Blender (background, its own Python + bpy)
                       │  reads bpy.data.movieclips[0].tracking
                       │  writes <target.csv>
                       ▼
- clip01_points.csv ◄── extract_tracks.py  3. checks file exists, prints summary
+ clip01_points.csv ◄── extraction/cli.py  3. checks file exists, prints summary
 ```
 
-Two Python interpreters are involved: the user's (runs `extract_tracks.py`) and Blender's embedded one (runs the `EXPORTER` string). They share no memory; the only interface is the command line (`--` argument carrying the output path) and the CSV file.
+Two Python interpreters are involved: the user's (runs `extraction/cli.py`) and Blender's embedded one (runs `blender_exporter.py`). They share no memory; the only interface is the command line (`--` argument carrying the output path) and the CSV file.
 
 ## 4. Output contract: `<blend stem>_points.csv`
 
@@ -57,18 +58,19 @@ Properties:
 
 | element | role |
 |---|---|
-| `EXPORTER` (string constant) | Source code executed **inside Blender**. Reads the first movie clip, computes `fps`, writes the CSV to the path found after `--` in `sys.argv`. |
-| `export_blend(blend)` | Runs Blender headless on one file, returns the CSV `Path`. Deletes any stale CSV first so a failed run cannot leave old data that looks fresh. Raises `SystemExit(str)` on failure. |
+| `blender_exporter.py` | Self-contained script executed **inside Blender**. Reads the first movie clip, computes `fps`, writes the CSV to the path found after `--` in `sys.argv`. |
+| `export_blend(blend)` | Runs Blender headless on one file using the bundled exporter path, returns the CSV `Path`. Deletes any stale CSV first so a failed run cannot leave old data that looks fresh. Raises `SystemExit(str)` on failure. |
 | `summarise(csv_path)` | Re-reads the CSV and prints counts of `ref_` / `mov_` tracks, frame range, other track names, and warnings (fewer than 6 of either group, or an empty file). |
 | `main()` | Loops over command-line files, validates the suffix (`.blend` only, so `.blend1` backups are rejected) and existence, calls the two functions, collects failures. |
+| `__main__.py` | Delegates to `cli.main()` so the package can be invoked with `python -m breakwater_analysis.extraction`. |
 
 Error handling convention: functions signal user-facing failures with `sys.exit("message")`; `main()` catches `SystemExit` per file, prints the message, records the file as failed, and continues.
 
-### Inside Blender (`EXPORTER`)
+### Inside Blender (`blender_exporter.py`)
 
 1. `clip = bpy.data.movieclips[0]`: **only the first movie clip** is used.
 2. `width, height = clip.size`; raises `RuntimeError` if either is 0 (typically: the video file could not be found at the path stored in the project).
-3. `fps = FPS or getattr(clip, "fps", 0) or render.fps / render.fps_base` (`FPS` is a constant `None` at the top of the embedded script; the clip's own rate is preferred, the scene frame rate is the fallback).
+3. `fps = FPS or getattr(clip, "fps", 0) or render.fps / render.fps_base` (`FPS` is a constant `None` at the top of the exporter module; the clip's own rate is preferred, the scene frame rate is the fallback).
 4. Iterates `clip.tracking.objects` → `obj.tracks` → `track.markers` and writes rows.
 
 ## 6. External interfaces and assumptions to verify
@@ -80,8 +82,8 @@ These are the places where behaviour depends on Blender and could not be tested 
 3. **`track.offset`** is added to every marker position, mirroring what Blender's own stabilisation does. For normally tracked points the offset is `(0, 0)`.
 4. **`marker.frame` meaning:** treated as the clip-relative frame number (1-based), independent of the scene's frame range. `time_s` is therefore zero at the first clip frame.
 5. **Multiple tracking objects:** all objects' tracks are exported into one flat namespace. Two tracks with the same name in different objects would be merged downstream (the analysis keys by name).
-6. **`--python-exit-code 1`** is relied on to make Blender return a non-zero exit status when the embedded script raises. A missing CSV is also treated as failure.
-7. The temp script is deleted automatically (`TemporaryDirectory`); the stdout of Blender is captured and only the last 15 lines are shown on failure.
+6. **`--python-exit-code 1`** is relied on to make Blender return a non-zero exit status when the exporter script raises. A missing CSV is also treated as failure.
+7. The exporter is located via `importlib.resources` (`as_file`), so no temporary script copy is written; the stdout of Blender is captured and only the last 15 lines are shown on failure.
 
 ## 7. Known limitations
 
@@ -93,7 +95,7 @@ These are the places where behaviour depends on Blender and could not be tested 
 
 ## 8. Review checklist
 
-- [ ] Does `EXPORTER` run unchanged in a current Blender (`blender -b file.blend --python script -- out.csv`)?
+- [ ] Does `blender_exporter.py` run unchanged in a current Blender (`blender -b file.blend --python script -- out.csv`)?
 - [ ] Is `y` flipped correctly (compare a marker position against the frame in Blender's clip editor)?
 - [ ] Is `time_s` correct for a known clip (last row's time ≈ clip duration)?
 - [ ] What happens when the `.blend` has no movie clip (`IndexError` inside Blender)? Is the message visible to the user?

@@ -290,7 +290,7 @@ def spectrum(t, signal):
 # ---- The analysis ----------------------------------------------------------
 def analyze(source, options):
     if source.suffix.lower() == ".blend":
-        sys.exit(f"{source.name} is a .blend file. Run extract_tracks.py on it "
+        sys.exit(f"{source.name} is a .blend file. Run extract-tracks on it "
                  "first and give this script the _points.csv it makes.")
     if source.suffix.lower() != ".csv":
         sys.exit(f"Expected a .csv file, got {source.name}")

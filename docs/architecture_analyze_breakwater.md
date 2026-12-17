@@ -1,4 +1,4 @@
-# Architecture: `analyze_breakwater.py`
+# Architecture: analysis package
 
 Audience: a developer or reviewing agent who needs to understand the data flow and structure of the script. The reasoning behind the maths is in `theory.md`; the CSV producer is described in `architecture_extract_tracks.md`.
 
@@ -6,7 +6,7 @@ Audience: a developer or reviewing agent who needs to understand the data flow a
 
 Reads tracked point positions from a hand-held video of two breakwater fragments (one reference, one moving) and computes the **movement of the moving fragment relative to the reference fragment** on every frame, in millimetres, plus plots and a text report.
 
-In scope: `analyze_breakwater.py` (about 700 lines, single file, functions only, no classes). Superseded scripts and the `first_frames.py` utility are out of scope.
+In scope: `src/breakwater_analysis/analysis/` (`cli.py`, about 700 lines, single implementation file for now, plus `__init__.py` and `__main__.py`; functions only, no classes). Out of scope: the extraction package.
 
 ## 2. Usage
 
@@ -96,7 +96,7 @@ Track-name rules (`startswith`):
 
 ### `analyze(source, options)`: stage by stage
 
-1. **Validate input**: `.blend` is rejected with a hint to run `extract_tracks.py`; only `.csv` accepted.
+1. **Validate input**: `.blend` is rejected with a hint to run `extract-tracks`; only `.csv` accepted.
 2. **Select points**: apply `--exclude`, split into `ref`/`mov`, enforce minimum counts, find `base` (error if no frame has all points), print the reference frame, use the resolved config scale and gap angle. `mm_per_px = 10 / pixels_per_cm`.
 3. **Build arrays**: `frames`, `t_full`, `P`, `tmpl`.
 4. **Gap axes**: `along_axis = exp(-1j·angle)`; `across_axis = along_axis·1j`, sign flipped so that it points from the reference centroid towards the moving centroid (computed over all points at this stage).
@@ -171,4 +171,4 @@ Tested only on **simulated** data (a planar scene, pinhole camera with hand tilt
 - [ ] Try `--method similarity` and `--keep-all` and `--exclude`; compare outputs.
 - [ ] Look for divisions that could hit zero (`before/after`, `mean_abs` in `_normalise`, `abs(a)` in `fit_rigid`).
 - [ ] Look for variable shadowing (one already occurred: `base` was overwritten inside a loop and fixed).
-- [ ] Verify the CSV schema matches `extract_tracks.py` exactly.
+- [ ] Verify the CSV schema matches `blender_exporter.py` exactly.

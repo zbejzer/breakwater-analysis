@@ -8,7 +8,7 @@ Needs:  Blender (the "blender" command, or set the BLENDER environment
 For each .blend file this runs Blender in the background and writes
 <name>_points.csv next to it (frame, time, track name, x and y in pixels,
 y pointing down). The first movie clip of the project is used. Give the CSV
-files to analyze_breakwater.py.
+files to analyze-breakwater.
 
 Track names should be ref_1 ... ref_8 and mov_1 ... mov_8.
 """
@@ -16,42 +16,8 @@ import csv
 import os
 import subprocess
 import sys
-import tempfile
+from importlib.resources import as_file, files
 from pathlib import Path
-
-# Run inside Blender to export the tracks of the first movie clip
-EXPORTER = '''
-import csv
-import sys
-
-import bpy
-
-# None = frame rate read from the clip
-FPS = None
-
-clip = bpy.data.movieclips[0]
-width, height = clip.size
-if width == 0 or height == 0:
-    raise RuntimeError("Clip size is 0x0. Check that the video file exists.")
-render = bpy.context.scene.render
-fps = FPS or getattr(clip, "fps", 0) or render.fps / render.fps_base
-
-path = sys.argv[sys.argv.index("--") + 1]
-
-with open(path, "w", newline="", encoding="utf-8") as f:
-    out = csv.writer(f)
-    out.writerow(["frame", "time_s", "track", "x_px", "y_px"])
-    for obj in clip.tracking.objects:
-        for track in obj.tracks:
-            for m in track.markers:
-                if not m.mute:
-                    x = (m.co[0] + track.offset[0]) * width
-                    y = (1.0 - m.co[1] - track.offset[1]) * height  # y down
-                    out.writerow([m.frame, f"{(m.frame - 1) / fps:.6f}",
-                                  track.name, f"{x:.4f}", f"{y:.4f}"])
-
-print(f"Exported {path} ({fps:g} fps)")
-'''
 
 
 def export_blend(blend):
@@ -59,9 +25,9 @@ def export_blend(blend):
     blender = os.environ.get("BLENDER", "blender")
     target = blend.with_name(blend.stem + "_points.csv")
     target.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        script = Path(tmp) / "export_tracks.py"
-        script.write_text(EXPORTER, encoding="utf-8")
+    exporter = files("breakwater_analysis.extraction").joinpath(
+        "blender_exporter.py")
+    with as_file(exporter) as script:
         cmd = [blender, "-b", str(blend), "--python-exit-code", "1",
                "--python", str(script), "--", str(target)]
         print(f"Exporting tracks from {blend.name} with Blender...")
