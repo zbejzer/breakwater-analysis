@@ -11,6 +11,7 @@ Synthetic ground truth is always the **real world-plane rigid movement of the tw
 Each study uses the following structure:
 
 - **Question** — what was investigated.
+- **Status** — `Pre-registered`, `Validated`, `Stale/pending revalidation`, or `Validated (manual observation)`.
 - **Program version validated** — the version of the package used for validation.
 - **Assumptions and conventions** — model and data assumptions.
 - **Setup and input** — case specs, fixtures, or real clips used.
@@ -18,6 +19,13 @@ Each study uses the following structure:
 - **Observed results** — measured numbers/tables from the current program.
 - **Interpretation** — what the results mean and what they do not prove.
 - **Conclusion and follow-up** — current conclusion and any open questions (planned work belongs in `ROADMAP.md`).
+
+## Pre-registration workflow
+
+1. **Before implementing or running a new study**, add `NN_name.md` with `Status: Pre-registered`, `Question`, `Assumptions and conventions`, `Setup and input`, and `Expected results and pass criteria`. Commit this expectation before observing data where practical.
+2. Implement/run the test, then fill `Observed results`, `Interpretation`, and `Conclusion` without rewriting the pre-registered expectation.
+3. If results contradict the expectation or the hypothesis changes, keep the original expectation visible and add a dated amendment/decision note explaining the revision; do not silently edit history.
+4. Update `Status`, `Program version validated`, the study index, `CHANGELOG.md`, and package version according to the versioning policy.
 
 ## Program versioning policy
 
@@ -31,14 +39,15 @@ Each study uses the following structure:
 
 ## Current study index
 
-| File | Scope | Program version validated |
-|---|---|---|
-| `01_ideal_synthetic_baseline.md` | Simple and gap-angle synthetic cases, fronto-parallel/static scene | 0.1.0 |
-| `02_similarity_camera_shake.md` | Similarity camera-shake synthetic cases | 0.1.0 |
-| `03_static_tilted_camera.md` | Static tilted camera world-plane truth and perspective bias | 0.1.0 |
-| `04_real_clip01_method_comparison.md` | Real clip 1: homography vs similarity vs initial reference | 0.1.0 |
-| `05_real_clip01_geometry_and_track_quality.md` | Real clip 1: extrapolation, residuals, weights, track quality | 0.1.0 |
-| `06_real_clip_calibration_and_frame_review.md` | Manual review of real clip first frames and calibration fit | 0.1.0 |
+| File | Scope | Status | Program version validated |
+|---|---|---|---|
+| `01_ideal_synthetic_baseline.md` | Simple and gap-angle synthetic cases, fronto-parallel/static scene | Validated | 0.1.0 |
+| `02_similarity_camera_shake.md` | Similarity camera-shake synthetic cases | Validated | 0.1.0 |
+| `03_static_tilted_camera.md` | Static tilted camera world-plane truth and perspective bias | Validated | 0.1.0 |
+| `04_real_clip01_method_comparison.md` | Real clip 1: homography vs similarity vs initial reference | Validated | 0.1.0 |
+| `05_real_clip01_geometry_and_track_quality.md` | Real clip 1: extrapolation, residuals, weights, track quality | Validated | 0.1.0 |
+| `06_real_clip_calibration_and_frame_review.md` | Manual review of real clip first frames and calibration fit | Validated (manual observation) | 0.1.0 |
+| `07_perspective_camera_shake.md` | Fronto-parallel reference frame with projective camera shake | Pre-registered | Pending |
 
 ## Reproduction
 

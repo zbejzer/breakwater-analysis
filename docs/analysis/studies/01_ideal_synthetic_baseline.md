@@ -1,5 +1,6 @@
 # Study 01: Ideal synthetic baseline and gap-angle variants
 
+**Status:** Validated
 **Program version validated:** 0.1.0
 
 ## Question

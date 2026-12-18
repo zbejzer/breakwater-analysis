@@ -1,5 +1,6 @@
 # Study 03: Static tilted camera and world-plane truth
 
+**Status:** Validated
 **Program version validated:** 0.1.0
 
 ## Question

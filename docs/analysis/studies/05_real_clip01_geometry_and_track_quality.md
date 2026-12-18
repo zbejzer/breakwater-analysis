@@ -1,5 +1,6 @@
 # Study 05: Real clip 1 — geometry, extrapolation, and track quality
 
+**Status:** Validated
 **Program version validated:** 0.1.0
 
 ## Question

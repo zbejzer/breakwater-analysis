@@ -63,6 +63,7 @@ Generated synthetic previews/CSVs go under ignored `build/tests/synthetic/<case-
 - Never redefine synthetic truth to match image-plane projection when testing tilted/perspective views; world-plane motion is the truth and projection effects are model bias to measure.
 - Synthetic case specs are committed Python specs in `tests/fixtures/synthetic/`; generated CSVs, PNGs, and GIFs are never committed.
 - Previews for non-flat perspective cases overlay a projected world-plane grid (100 mm, cyan) and a nominal camera-plane grid (100 mm/100 px, orange); keep both consistent with the synthetic projection math.
+- Pre-register new studies before implementing/running them: create `docs/analysis/studies/NN_*.md` with `Status: Pre-registered`, assumptions, setup, and expected results/pass criteria; after running, fill observations without editing the original expectation (add an amendment note if the hypothesis changes).
 - Synthetic tests generate data into pytest `tmp_path`; previews are generated only when `--generate-previews` is passed, and only once per case per pytest session.
 - Keep `tests/synthetic/generator.py` pure (stdlib/math/data only) and keep visual rendering in `tests/synthetic/visuals/`; do not duplicate scene/camera geometry between static and animated previews.
 - The tracked clip 1 fixture is committed real data and cannot be regenerated from code; expected JSON files are regression snapshots from the current implementation, not independent physical ground truth.

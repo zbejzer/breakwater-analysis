@@ -1,5 +1,6 @@
 # Study 06: Real clip first-frame calibration review
 
+**Status:** Validated (manual observation)
 **Program version validated:** 0.1.0 (manual observational review; no automated test)
 
 ## Question

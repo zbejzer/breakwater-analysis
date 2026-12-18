@@ -1,5 +1,6 @@
 # Study 04: Real clip 1 — homography vs similarity vs initial reference
 
+**Status:** Validated
 **Program version validated:** 0.1.0
 
 ## Question

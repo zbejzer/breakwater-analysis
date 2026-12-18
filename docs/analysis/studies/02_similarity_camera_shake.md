@@ -1,5 +1,6 @@
 # Study 02: Similarity camera shake
 
+**Status:** Validated
 **Program version validated:** 0.1.0
 
 ## Question
