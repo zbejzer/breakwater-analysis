@@ -147,7 +147,7 @@ The results folder is overwritten on re-run (no versioning).
 
 ## 11. Test status
 
-Tested only on **simulated** data (a planar scene, pinhole camera with hand tilt, height drift and roll, 8+8 points, tracker noise 0.12 px, dropouts, optionally one jumpy reference point and one slipping moving point), comparing the output against the known motion; and on the plumbing with a stand-in `blender`. Not tested on real footage. There are no automated unit tests in the folder.
+Tested only on **simulated** data (a planar scene, pinhole camera with hand tilt, height drift and roll, 8+8 points, tracker noise 0.12 px, dropouts, optionally one jumpy reference point and one slipping moving point), comparing the output against the known motion; and on the plumbing with a stand-in `blender`. End-to-end regression tests run the analysis CLI on a trimmed tracked-data fixture for both homography and similarity (`uv run pytest`); they are regression snapshots, not independent physical ground truth.
 
 ## 12. Known limitations and suspicious spots for review
 

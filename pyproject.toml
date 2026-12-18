@@ -17,5 +17,11 @@ dependencies = [
 analyze-breakwater = "breakwater_analysis.analysis.cli:main"
 extract-tracks = "breakwater_analysis.extraction.cli:main"
 
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/breakwater_analysis"]

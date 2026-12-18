@@ -91,7 +91,7 @@ All state is file-based:
 - Install for use: `uv tool install .` (or `--editable` for development).
 - Project environment: `uv sync`, then `uv run analyze-breakwater ...`.
 - Python requirement: `>=3.9`.
-- There is currently no automated test suite; validation is done with manual smoke tests and CSV/project checks as described in `docs/`.
+- Automated tests use pytest (`uv run pytest`); current coverage is end-to-end regression tests of the analysis CLI on a tracked clip-1 fixture for both homography and similarity. Extraction is not covered by automated tests yet.
 
 ## 7. Project Identification
 
