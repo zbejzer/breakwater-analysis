@@ -78,24 +78,21 @@ Run the test suite with UV:
 uv run pytest
 ```
 
-The current end-to-end tests run the analysis CLI on a tracked real-data fixture and a synthetic known-truth fixture for both `homography` and `similarity` methods. Extraction is not covered by automated tests yet.
+The current end-to-end tests run the analysis CLI on a tracked real-data fixture and synthetic known-truth cases (simple, gap-angle variants, and similarity camera-shake) for both `homography` and `similarity` methods. Extraction is not covered by automated tests yet.
 
-Synthetic case specs live in `tests/fixtures/synthetic/`; generated CSVs and previews are written on demand under the ignored `build/tests/synthetic/angles/` directory (`angle_0` for the simple case, `angle_<deg>` for the rest).
+Synthetic case specs live in `tests/fixtures/synthetic/`; tests are parametrized per case with IDs such as `simple`, `angle_30`, `angle_45`, and `camera_shake_0`. Generated data and visual previews are not committed.
 
-To generate the 0 degree simple synthetic case and its visual previews (`preview.png` and animated `preview.gif`) at `build/tests/synthetic/angles/angle_0/`:
-
-```bash
-uv run python tests/synthetic/preview.py
-```
-
-To generate the standard gap-angle variants (`30`, `45`, `60`, `90`, `-30`, `-45`, `-60` degrees), each with `preview.png` and `preview.gif`:
+Generate previews for all synthetic test cases with:
 
 ```bash
-uv run python tests/synthetic/preview.py --variants
+uv run pytest tests/e2e/test_synthetic_analysis.py --generate-previews
 ```
 
-To generate the similarity camera-shake cases (translation, rotation, zoom) under `build/tests/synthetic/camera_shake/`:
+Use pytest selection to generate previews only for selected cases, for example:
 
 ```bash
-uv run python tests/synthetic/preview.py --camera-shake
+uv run pytest tests/e2e/test_synthetic_analysis.py -k "simple or angle_45" --generate-previews
+uv run pytest tests/e2e/test_synthetic_analysis.py -k camera_shake --generate-previews
 ```
+
+Outputs are written under the ignored `build/tests/synthetic/<case-id>/` directory with `synthetic_points.csv`, `synthetic_config.json`, `preview.png`, and `preview.gif`.

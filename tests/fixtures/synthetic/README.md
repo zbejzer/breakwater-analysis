@@ -8,30 +8,27 @@ Each synthetic case is a Python module describing its parameter spec (geometry, 
 - `angle_cases.py`: `ANGLE_CASES` — the same case rotated to gap angles `30`, `45`, `60`, `90`, `-30`, `-45`, `-60` degrees.
 - `camera_shake_case.py`: `CAMERA_SHAKE_CASES` — two similarity-camera-shake cases (0° and 45° gap) with translation, rotation, and zoom motion that is zero/identity at `t = 0`.
 
-Every generated case includes `preview.png` and `preview.gif`.
-
-Generated CSVs, configs, and visual previews are **not committed**. Generate them on demand under the ignored `build/tests/synthetic/` directory:
+Generated CSVs, configs, and visual previews are **not committed**. They are generated on demand when pytest runs with `--generate-previews`, using pytest's normal selection mechanisms:
 
 ```bash
-# simple case (angle_0) + preview.png + preview.gif
-uv run python tests/synthetic/preview.py
+# all synthetic cases
+uv run pytest tests/e2e/test_synthetic_analysis.py --generate-previews
 
-# all angle variants (each with CSV, config, preview.png, and preview.gif)
-uv run python tests/synthetic/preview.py --variants
-
-# similarity camera-shake cases
-uv run python tests/synthetic/preview.py --camera-shake
+# selected cases only
+uv run pytest tests/e2e/test_synthetic_analysis.py -k "simple or angle_45" --generate-previews
+uv run pytest tests/e2e/test_synthetic_analysis.py -k camera_shake --generate-previews
 ```
 
-Generated locations:
+Generated locations (ignored by git):
 
 ```text
-build/tests/synthetic/angles/angle_0/
-build/tests/synthetic/angles/angle_30/ ... angle_90/
-build/tests/synthetic/angles/angle_-30/ ... angle_-60/
-build/tests/synthetic/camera_shake/<case-name>/
+build/tests/synthetic/<case-id>/
+├── synthetic_points.csv
+├── synthetic_config.json
+├── preview.png
+└── preview.gif
 ```
 
-The 0 degree simple case lives at `angle_0/` alongside the other angle variants.
+Case IDs: `simple`, `angle_30`, `angle_45`, `angle_60`, `angle_90`, `angle_-30`, `angle_-45`, `angle_-60`, `camera_shake_0`, `camera_shake_45`.
 
-The automated synthetic tests in `tests/e2e/test_synthetic_analysis.py` generate their own inputs into pytest's `tmp_path` from these specs.
+Normal `uv run pytest` runs all tests without generating preview files. The synthetic e2e tests generate their analysis inputs into pytest's `tmp_path`; previews are duplicated into `build/tests/synthetic/<case-id>/` only when `--generate-previews` is passed.
