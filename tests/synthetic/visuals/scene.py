@@ -76,33 +76,6 @@ def grid_text(case):
 
 
 
-def apply_camera_to_image(image, case, t):
-    """Apply the case's similarity camera motion around the image centre."""
-    if not camera_active(case):
-        return image
-    tx, ty, zoom_scale, rotation_deg = camera_state(case["camera"], t)
-    if tx == 0.0 and ty == 0.0 and zoom_scale == 1.0 and rotation_deg == 0.0:
-        return image
-    width, height = image.size
-    src_w, src_h = case["image_size_px"]
-    if (width, height) != (src_w, src_h):
-        raise ValueError("camera preview requires case image size")
-    matrix = np.asarray(
-        camera_similarity_matrix(case["camera"], t, (width, height)), dtype=float
-    )
-    inverse = np.linalg.inv(matrix)
-    inverse /= inverse[2, 2]
-    coeffs = (
-        inverse[0, 0], inverse[0, 1], inverse[0, 2],
-        inverse[1, 0], inverse[1, 1], inverse[1, 2],
-    )
-    return image.transform(
-        (width, height),
-        Image.Transform.AFFINE,
-        coeffs,
-        resample=Image.Resampling.BICUBIC,
-        fillcolor=GAP_COLOUR,
-    )
 
 def _total_plane_to_image_matrix(case, time_s):
     matrix = np.asarray(
@@ -127,15 +100,23 @@ def _total_plane_to_image_matrix(case, time_s):
         dtype=float,
     ) @ matrix
 
+
+def _plane_to_output_matrix(case, time_s, size):
+    matrix = _total_plane_to_image_matrix(case, time_s)
+    sx = size[0] / case["image_size_px"][0]
+    sy = size[1] / case["image_size_px"][1]
+    scale = np.array([[sx, 0.0, 0.0], [0.0, sy, 0.0], [0.0, 0.0, 1.0]])
+    return scale @ matrix
+
 def _map_point(matrix, x, y):
     point = matrix @ np.array([x, y, 1.0])
     return float(point[0] / point[2]), float(point[1] / point[2])
 
 
 def _draw_world_grid(image, case, time_s):
-    matrix = _total_plane_to_image_matrix(case, time_s)
-    inverse = np.linalg.inv(matrix)
     width, height = image.size
+    matrix = _plane_to_output_matrix(case, time_s, (width, height))
+    inverse = np.linalg.inv(matrix)
     corners = []
     for u, v in ((0, 0), (width, 0), (0, height), (width, height)):
         point = inverse @ np.array([u, v, 1.0])
@@ -167,49 +148,6 @@ def _draw_camera_grid(image, case):
     for y in range(spacing, image.height, spacing):
         draw.line([(0, y), (image.width, y)], fill=CAMERA_GRID_COLOUR, width=1)
 
-def _warp_world_projected_work(work, case, size, offset_x, offset_y,
-                               scale_x, scale_y):
-    """Warp a larger ideal-plane work image through the static tilted camera."""
-    world = case["world_camera"]
-    spec = WorldCameraSpec(
-        tilt_deg=float(world["tilt_deg"]), height_mm=float(world["height_mm"])
-    )
-    width, height = size
-    h = np.asarray(world_projection_matrix(spec, (width, height)), dtype=float)
-    inv = np.linalg.inv(h)
-    # Find the ideal-plane bounds needed to cover the entire output image.
-    corners = []
-    for u, v in ((0, 0), (width, 0), (0, height), (width, height)):
-        point = inv @ np.array([u, v, 1.0])
-        point /= point[2]
-        corners.append(point[:2])
-    xs = [offset_x + x * scale_x for x, _y in corners]
-    ys = [offset_y + y * scale_y for _x, y in corners]
-    sx0 = max(0, int(math.floor(min(xs))) - 1)
-    sy0 = max(0, int(math.floor(min(ys))) - 1)
-    sx1 = min(work.width, int(math.ceil(max(xs))) + 1)
-    sy1 = min(work.height, int(math.ceil(max(ys))) + 1)
-    source = work.crop((sx0, sy0, sx1, sy1))
-    # Map output pixel -> ideal plane coordinate -> source crop pixel.
-    to_crop = np.array([
-        [scale_x, 0.0, offset_x - sx0],
-        [0.0, scale_y, offset_y - sy0],
-        [0.0, 0.0, 1.0],
-    ])
-    mapping = to_crop @ inv
-    mapping /= mapping[2, 2]
-    coeffs = (
-        mapping[0, 0], mapping[0, 1], mapping[0, 2],
-        mapping[1, 0], mapping[1, 1], mapping[1, 2],
-        mapping[2, 0], mapping[2, 1],
-    )
-    return source.transform(
-        size,
-        Image.Transform.PERSPECTIVE,
-        coeffs,
-        resample=Image.Resampling.BICUBIC,
-        fillcolor=GAP_COLOUR,
-    )
 
 def slab_texture(width, height, tone, seed, large_flecks=0):
     """Simple GIF-friendly slab texture with sparse aggregate flecks."""
@@ -239,21 +177,21 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
                  include_base_hollow=False):
     """Render the synthetic scene at one frame in display coordinates.
 
-    This is the single source of truth for visual slab/gap/point/camera
-    geometry. It renders the unrotated local scene on a padded work canvas,
-    rotates it by ``gap_angle_deg``, crops it to ``size``, then applies the
-    case's camera transform.
+    This is the single source of visual slab/gap/point/camera/projection
+    geometry. The ideal plane scene is rendered on a generously padded work
+    canvas, then sampled once through the composed plane-to-image homography
+    (gap rotation + world camera projection + camera similarity), so every
+    output pixel comes from the larger ideal picture without border gaps.
     """
     width, height = case["image_size_px"]
     scale_x = size[0] / width
     scale_y = size[1] / height
-    gap_angle = float(case["config"]["gap_angle_deg"])
+    work_margin = 80
 
-    max_radius = int(math.ceil(math.hypot(size[0] / 2, size[1] / 2))) + 10
+    max_radius = int(math.ceil(math.hypot(size[0] / 2, size[1] / 2))) + work_margin
     work_w = work_h = 2 * max_radius
     offset_x = max_radius - size[0] // 2
     offset_y = max_radius - size[1] // 2
-    center = (max_radius, max_radius)
 
     top_base_edge = offset_y + int(round(392 * scale_y))
     ref_top_edge = offset_y + int(round(408 * scale_y))
@@ -326,19 +264,50 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
                     fill=ARROW_COLOUR + (255,),
                 )
 
-    if gap_angle:
-        work = work.rotate(
-            gap_angle, resample=Image.Resampling.BICUBIC, center=center
-        )
-    if world_camera_active(case):
-        image = _warp_world_projected_work(
-            work, case, size, offset_x, offset_y, scale_x, scale_y
+    matrix = _plane_to_output_matrix(case, time_s, size)
+    inverse = np.linalg.inv(matrix)
+    corners = []
+    for u, v in ((0, 0), (size[0], 0), (0, size[1]), (size[0], size[1])):
+        point = inverse @ np.array([u, v, 1.0])
+        point /= point[2]
+        corners.append(point[:2])
+    xs = [offset_x + x * scale_x for x, _y in corners]
+    ys = [offset_y + y * scale_y for _x, y in corners]
+    sx0 = max(0, int(math.floor(min(xs))) - 1)
+    sy0 = max(0, int(math.floor(min(ys))) - 1)
+    sx1 = min(work.width, int(math.ceil(max(xs))) + 1)
+    sy1 = min(work.height, int(math.ceil(max(ys))) + 1)
+    source = work.crop((sx0, sy0, sx1, sy1))
+    to_crop = np.array([
+        [scale_x, 0.0, offset_x - sx0],
+        [0.0, scale_y, offset_y - sy0],
+        [0.0, 0.0, 1.0],
+    ])
+    mapping = to_crop @ inverse
+    mapping /= mapping[2, 2]
+    if abs(mapping[2, 0]) < 1e-12 and abs(mapping[2, 1]) < 1e-12:
+        image = source.transform(
+            size,
+            Image.Transform.AFFINE,
+            (
+                mapping[0, 0], mapping[0, 1], mapping[0, 2],
+                mapping[1, 0], mapping[1, 1], mapping[1, 2],
+            ),
+            resample=Image.Resampling.BICUBIC,
+            fillcolor=GAP_COLOUR,
         )
     else:
-        image = work.crop(
-            (offset_x, offset_y, offset_x + size[0], offset_y + size[1])
+        image = source.transform(
+            size,
+            Image.Transform.PERSPECTIVE,
+            (
+                mapping[0, 0], mapping[0, 1], mapping[0, 2],
+                mapping[1, 0], mapping[1, 1], mapping[1, 2],
+                mapping[2, 0], mapping[2, 1],
+            ),
+            resample=Image.Resampling.BICUBIC,
+            fillcolor=GAP_COLOUR,
         )
-    image = apply_camera_to_image(image, case, time_s)
     if world_camera_active(case):
         _draw_world_grid(image, case, time_s)
         _draw_camera_grid(image, case)
