@@ -78,4 +78,18 @@ Run the test suite with UV:
 uv run pytest
 ```
 
-The current end-to-end tests run the analysis CLI on a tracked real-data fixture for both `homography` and `similarity` methods. Extraction is not covered by automated tests yet.
+The current end-to-end tests run the analysis CLI on a tracked real-data fixture and a synthetic known-truth fixture for both `homography` and `similarity` methods. Extraction is not covered by automated tests yet.
+
+Synthetic case specs live in `tests/fixtures/synthetic/`; generated CSVs and previews are written on demand under the ignored `build/tests/synthetic/angles/` directory (`angle_0` for the simple case, `angle_<deg>` for the rest).
+
+To generate the 0 degree simple synthetic case and its visual previews (`preview.png` and animated `preview.gif`) at `build/tests/synthetic/angles/angle_0/`:
+
+```bash
+uv run python tests/synthetic/preview.py
+```
+
+To generate the standard gap-angle variants (`30`, `45`, `60`, `90`, `-30`, `-45`, `-60` degrees), each with `preview.png` and `preview.gif`:
+
+```bash
+uv run python tests/synthetic/preview.py --variants
+```
