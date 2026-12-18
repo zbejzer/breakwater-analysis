@@ -75,6 +75,7 @@ Status: planned.
 - Report/fix cases where automatic exclusion and jitter weighting fail to surface groups of bad moving tracks; real clip 1 had four moving tracks with `0.6–0.8 mm` residuals while excluding none and placing ~82% weight on the four clean tracks.
 - Make track quality/placement metrics available for automated or assisted track selection: coverage, jitter, leave-one-out/rigid residuals, crack side/distance, along-gap spread, and leverage.
 - Add explicit warnings when a clip lacks usable calibration (no tape or close-up/shallow-depth-of-field views), as seen in excluded real clips 6 and 8.
+- Address world-plane perspective bias under tilted static views: the current static tilted synthetic test shows both methods produce identical perspective-distorted image-plane results (about `1.58 mm` opening / `0.27 mm` sliding max error for a 20° tilt, 1000 mm camera height, 10 mm world amplitude). Rectifying the reference plane or extending the model/calibration is required to recover world-plane truth under tilt.
 
 ## 4. Analysis modularization
 
@@ -89,7 +90,7 @@ Status: planned while analysis implementation remains in one file.
 
 Status: planned.
 
-- Add perspective/tilt camera-shake synthetic cases: homography should recover known truth while similarity shows documented bias; verify geometry is well-conditioned.
+- Extend synthetic camera tests with inter-frame perspective/tilt camera shake: homography should remove the inter-frame perspective change while similarity shows documented bias; account for the static reference-view perspective bias above.
 - Add synthetic noise, dropouts, and deliberately bad/jittery tracks to exercise jitter weighting, automatic exclusion, frame-usability rules, and uncertainty reporting.
 - Consider separate unit tests for pure analysis math as the modularization proceeds.
 - Add optional deterministic visual previews for new cases (via existing `--generate-previews` flag).

@@ -10,6 +10,7 @@ import pytest
 from tests.fixtures.synthetic.angle_cases import ANGLE_CASES
 from tests.fixtures.synthetic.camera_shake_case import CAMERA_SHAKE_CASES
 from tests.fixtures.synthetic.simple_case import SIMPLE_CASE
+from tests.fixtures.synthetic.static_tilt_case import STATIC_TILT_MOTION_CASE
 from tests.synthetic.generator import generate_case, write_case
 
 pytestmark = pytest.mark.synthetic
@@ -28,6 +29,8 @@ def _case_id(spec):
         return "camera_shake_0"
     if spec.name == "synthetic_similarity_camera_shake_45":
         return "camera_shake_45"
+    if spec.name.startswith("synthetic_static_tilt_"):
+        return spec.name[len("synthetic_"):]
     return spec.name
 
 
@@ -118,3 +121,53 @@ def test_synthetic_case_recovers_known_motion(
     _maybe_generate_previews(
         case, case_id, csv_path, config_path, generate_previews
     )
+
+def test_static_tilted_camera_world_motion_documents_perspective_bias(
+    tmp_path, generate_previews
+):
+    spec = STATIC_TILT_MOTION_CASE
+    case_id = _case_id(spec)
+    case = generate_case(spec)
+    case_dir = tmp_path / spec.name
+    case_dir.mkdir()
+    csv_path = case_dir / "synthetic_points.csv"
+    config_path = case_dir / "synthetic_config.json"
+    write_case(case, csv_path, config_path)
+
+    expected = case["expected_movement"]
+    outputs = {}
+    for method in ("homography", "similarity"):
+        completed = _run_analysis(csv_path, tmp_path, method)
+        assert completed.returncode == 0, (
+            f"analysis CLI failed for static tilt {method}:\n"
+            f"stdout:\n{completed.stdout}\nstderr:\n{completed.stderr}"
+        )
+        suffix = "" if method == "homography" else "_similarity"
+        result_dir = case_dir / f"results_synthetic_points{suffix}"
+        assert result_dir.is_dir()
+        rows = _read_csv(result_dir / "relative_movement.csv")
+        outputs[method] = rows
+        assert len(rows) == len(expected)
+        opening_error = max(
+            abs(float(row["opening_mm"]) - truth["opening_mm"])
+            for row, truth in zip(rows, expected)
+        )
+        sliding_error = max(
+            abs(float(row["sliding_mm"]) - truth["sliding_mm"])
+            for row, truth in zip(rows, expected)
+        )
+        # Static tilted camera: current image-plane analysis is perspective-biased
+        # relative to world-plane truth; both methods should share this bias.
+        assert opening_error > 1.0
+        assert sliding_error > 0.1
+
+        summary = (result_dir / "summary.txt").read_text(encoding="utf-8")
+        assert "WARNING:" not in summary
+
+    # With a static camera, reference correction is identity for both methods.
+    for row_h, row_s in zip(outputs["homography"], outputs["similarity"]):
+        assert int(row_h["frame"]) == int(row_s["frame"])
+        for key in ("time_s", "sliding_mm", "opening_mm", "total_mm", "rotation_deg"):
+            assert float(row_h[key]) == pytest.approx(float(row_s[key]), abs=2e-3)
+
+    _maybe_generate_previews(case, case_id, csv_path, config_path, generate_previews)

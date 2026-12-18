@@ -10,6 +10,7 @@ import json
 import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,14 @@ class CameraMotionSpec:
     rotation_period_s: float = 1.0
     zoom: float = 0.0  # fractional scale amplitude, e.g. 0.02 = +/-2%
     zoom_period_s: float = 1.0
+
+
+@dataclass(frozen=True)
+class WorldCameraSpec:
+    """Static pinhole camera tilted around the horizontal image axis."""
+
+    tilt_deg: float
+    height_mm: float = 1000.0
 
 
 @dataclass(frozen=True)
@@ -43,6 +52,7 @@ class SyntheticCaseSpec:
     sliding_amplitude_mm: float
     sliding_period_s: float
     camera: CameraMotionSpec = field(default_factory=CameraMotionSpec)
+    world_camera: Optional[WorldCameraSpec] = None
 
 
 def camera_state(camera, t):
@@ -72,33 +82,93 @@ def grid_points(xs, ys, prefix):
     )
 
 
+def world_projection_matrix(world_camera, image_size_px):
+    """Return the 3x3 homography mapping ideal plane pixels to tilted image pixels."""
+    width, height = image_size_px
+    cx, cy = width / 2.0, height / 2.0
+    tilt = math.radians(world_camera.tilt_deg)
+    cos_t, sin_t = math.cos(tilt), math.sin(tilt)
+    a = sin_t * cos_t / world_camera.height_mm
+    return (
+        (1.0, -cx * a, cx * a * cy),
+        (0.0, cos_t - cy * a, cy * (1.0 - cos_t + a * cy)),
+        (0.0, -a, 1.0 + a * cy),
+    )
+
+
+def project_world_point(x, y, world_camera, image_size_px):
+    """Project an ideal-plane point through the static tilted pinhole camera."""
+    h = world_projection_matrix(world_camera, image_size_px)
+    denominator = h[2][0] * x + h[2][1] * y + h[2][2]
+    u = (h[0][0] * x + h[0][1] * y + h[0][2]) / denominator
+    v = (h[1][0] * x + h[1][1] * y + h[1][2]) / denominator
+    return u, v
+
+
+def _matmul(a, b):
+    return tuple(
+        tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3))
+        for i in range(3)
+    )
+
+
+def _transform_point(matrix, x, y):
+    denominator = (
+        matrix[2][0] * x + matrix[2][1] * y + matrix[2][2]
+    )
+    u = (matrix[0][0] * x + matrix[0][1] * y + matrix[0][2]) / denominator
+    v = (matrix[1][0] * x + matrix[1][1] * y + matrix[1][2]) / denominator
+    return u, v
+
+
+def gap_rotation_matrix(gap_angle_deg, image_size_px):
+    """3x3 homography rotating the ideal image around its centre."""
+    if gap_angle_deg == 0.0:
+        return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    width, height = image_size_px
+    cx, cy = width / 2.0, height / 2.0
+    theta = math.radians(gap_angle_deg)
+    c, sn = math.cos(theta), math.sin(theta)
+    return (
+        (c, sn, cx - cx * c - cy * sn),
+        (-sn, c, cy + cx * sn - cy * c),
+        (0.0, 0.0, 1.0),
+    )
+
+
+def camera_similarity_matrix(camera, t, image_size_px):
+    """3x3 homography for the camera similarity motion around image centre."""
+    tx, ty, zoom_scale, rotation_deg = camera_state(camera, t)
+    if tx == 0.0 and ty == 0.0 and zoom_scale == 1.0 and rotation_deg == 0.0:
+        return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    width, height = image_size_px
+    cx, cy = width / 2.0, height / 2.0
+    theta = math.radians(rotation_deg)
+    c, sn = math.cos(theta), math.sin(theta)
+    return (
+        (
+            zoom_scale * c,
+            zoom_scale * sn,
+            cx + tx - zoom_scale * (cx * c + cy * sn),
+        ),
+        (
+            -zoom_scale * sn,
+            zoom_scale * c,
+            cy + ty - zoom_scale * (-cx * sn + cy * c),
+        ),
+        (0.0, 0.0, 1.0),
+    )
+
+
 def generate_case(spec):
     """Generate rows, config, metadata, and expected truth for a case spec."""
-    theta = math.radians(spec.gap_angle_deg)
-    cos_t, sin_t = math.cos(theta), math.sin(theta)
-    cx, cy = spec.image_size_px[0] / 2, spec.image_size_px[1] / 2
-
-    def rotate(x, y):
-        # Complex-z rotation z' = z * exp(-i * theta) around the image centre;
-        # gap_angle_deg = 0 is the unrotated horizontal-gap layout.
-        dx, dy = x - cx, y - cy
-        return (
-            cx + dx * cos_t + dy * sin_t,
-            cy - dx * sin_t + dy * cos_t,
+    h_gap = gap_rotation_matrix(spec.gap_angle_deg, spec.image_size_px)
+    if spec.world_camera is not None:
+        h_world = world_projection_matrix(
+            spec.world_camera, spec.image_size_px
         )
-
-    def project(x, y, t):
-        gx, gy = rotate(x, y)
-        tx, ty, zoom_scale, rotation_deg = camera_state(spec.camera, t)
-        if tx == 0.0 and ty == 0.0 and zoom_scale == 1.0 and rotation_deg == 0.0:
-            return gx, gy
-        theta_cam = math.radians(rotation_deg)
-        cc, sc = math.cos(theta_cam), math.sin(theta_cam)
-        dx, dy = gx - cx, gy - cy
-        return (
-            cx + tx + zoom_scale * (dx * cc + dy * sc),
-            cy + ty + zoom_scale * (-dx * sc + dy * cc),
-        )
+    else:
+        h_world = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 
     rows = []
     truth = []
@@ -110,14 +180,18 @@ def generate_case(spec):
         sliding_mm = spec.sliding_amplitude_mm * math.sin(
             2 * math.pi * t / spec.sliding_period_s
         )
+        h_camera = camera_similarity_matrix(
+            spec.camera, t, spec.image_size_px
+        )
+        matrix = _matmul(h_camera, _matmul(h_world, h_gap))
         # 1 px = 1 mm when pixels_per_cm = 10. Opening is positive when the
         # moving fragment moves away across the gap (local negative y);
         # sliding is positive along the gap direction (local positive x).
         for name, x, y in spec.ref_points:
-            rx, ry = project(x, y, t)
+            rx, ry = _transform_point(matrix, x, y)
             rows.append([frame, t, name, rx, ry])
         for name, x, y in spec.mov_points:
-            rx, ry = project(x + sliding_mm, y - opening_mm, t)
+            rx, ry = _transform_point(matrix, x + sliding_mm, y - opening_mm)
             rows.append([frame, t, name, rx, ry])
         truth.append((frame, t, sliding_mm, opening_mm))
 
@@ -156,10 +230,13 @@ def generate_case(spec):
         "sliding_amplitude_mm": spec.sliding_amplitude_mm,
         "sliding_period_s": spec.sliding_period_s,
         "camera": asdict(spec.camera),
+        "world_camera": (
+            None if spec.world_camera is None else asdict(spec.world_camera)
+        ),
+        "truth_space": "world_plane",
         "rows": rows,
         "expected_movement": expected_movement,
     }
-
 
 def write_case(case, csv_path, config_path):
     """Write a generated case as an analysis input CSV and JSON config."""

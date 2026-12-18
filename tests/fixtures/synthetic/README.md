@@ -7,6 +7,9 @@ Each synthetic case is a Python module describing its parameter spec (geometry, 
 - `simple_case.py`: `SIMPLE_CASE` — 1 px = 1 mm, `gap_angle_deg = 0`, stationary camera, 8 `ref_*` + 8 `mov_*` points, 180 frames at 30 fps, opening amplitude 10 mm / period 2 s, sliding amplitude 5 mm / period 3 s, no noise/dropouts.
 - `angle_cases.py`: `ANGLE_CASES` — the same case rotated to gap angles `30`, `45`, `60`, `90`, `-30`, `-45`, `-60` degrees.
 - `camera_shake_case.py`: `CAMERA_SHAKE_CASES` — two similarity-camera-shake cases (0° and 45° gap) with translation, rotation, and zoom motion that is zero/identity at `t = 0`.
+- `static_tilt_case.py`: `STATIC_TILT_MOTION_CASE` — static tilted-camera case (`tilt_deg=20`, `height_mm=1000`) with known world-plane opening/sliding motion.
+
+Truth definition: synthetic ground truth is always world-plane rigid fragment motion in millimetres; camera similarity and perspective projection are observations, not truth.
 
 Generated CSVs, configs, and visual previews are **not committed**. They are generated on demand when pytest runs with `--generate-previews`, using pytest's normal selection mechanisms:
 
@@ -18,6 +21,8 @@ uv run pytest -m synthetic --generate-previews
 uv run pytest -m synthetic -k "simple or angle_45" --generate-previews
 uv run pytest -m synthetic -k camera_shake --generate-previews
 ```
+
+Preview overlays for non-flat perspective cases show a 100 mm projected world-plane grid (cyan) and a 100 mm nominal camera-plane grid (orange).
 
 Generated locations (ignored by git):
 

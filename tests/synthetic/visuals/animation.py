@@ -6,8 +6,11 @@ from PIL import Image, ImageDraw
 from tests.synthetic.visuals.scene import (
     camera_active,
     camera_text,
+    grid_text,
     load_font,
     render_scene,
+    world_camera_active,
+    world_camera_text,
 )
 
 
@@ -17,17 +20,20 @@ def render_animation(case, output_path, size=(1000, 800)):
     font = load_font(14)
     small_font = load_font(10)
     active_camera = camera_active(case)
+    active_world_camera = world_camera_active(case)
+    distortion_active = active_camera or active_world_camera
 
-    # Build one fixed palette so GIF frames can be compared/compressed well.
-    palette_seed = Image.new("RGB", (64, 64), (120, 120, 120))
-    seed_draw = ImageDraw.Draw(palette_seed)
-    swatches = [
+    # Fixed palette including exact grid/marker colours and a grayscale ramp
+    # so grid overlays stay sharp and never collapse into gray GIF pixels.
+    palette_colours = [
         (31, 95, 209), (214, 39, 40), (255, 217, 47), (255, 255, 255),
-        (20, 20, 20), (160, 160, 160), (124, 124, 124), (142, 142, 142),
+        (20, 20, 20), (24, 24, 24), (0, 210, 255), (255, 145, 0),
     ]
-    for index, colour in enumerate(swatches):
-        seed_draw.rectangle((0, index * 8, 16, index * 8 + 7), fill=colour)
-    palette = palette_seed.quantize(colors=64, method=Image.Quantize.MEDIANCUT)
+    palette_colours += [(value, value, value) for value in range(0, 256, 4)]
+    flat = [channel for colour in palette_colours for channel in colour]
+    flat += [0] * (768 - len(flat))
+    palette = Image.new("P", (1, 1))
+    palette.putpalette(flat)
 
     frames = []
     # 30 fps source, every third frame -> 10 fps GIF (60 frames over 6 s).
@@ -51,12 +57,17 @@ def render_animation(case, output_path, size=(1000, 800)):
             f"opening = {row['opening_mm']:+6.2f} mm | "
             f"sliding = {row['sliding_mm']:+5.2f} mm"
         )
-        header_height = 42 if active_camera else 26
+        header_height = 42 if distortion_active else 26
         draw.rectangle((0, 0, size[0], header_height), fill=(0, 0, 0, 175))
         draw.text((6, 5), header, fill=(255, 255, 255, 255), font=font)
         if active_camera:
             draw.text(
                 (6, 23), camera_text(case, row["time_s"]),
+                fill=(255, 217, 47, 255), font=small_font,
+            )
+        elif active_world_camera:
+            draw.text(
+                (6, 23), world_camera_text(case) + " | " + grid_text(case),
                 fill=(255, 217, 47, 255), font=small_font,
             )
         draw.rectangle((0, size[1] - 22, size[0], size[1]),

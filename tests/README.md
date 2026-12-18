@@ -2,6 +2,10 @@
 
 The suite uses pytest with native markers and selection; there is no custom preview CLI or test-selector switch other than the opt-in `--generate-previews` pytest option.
 
+## Truth definition
+
+Synthetic ground truth is always defined as the **real world-plane rigid movement of the two fragments, in millimetres**, independent of how the camera projects it into the image. Camera similarity motion, static perspective tilt, and gap rotation are observation transforms; they must not redefine the expected movement truth. A static tilted camera therefore exposes perspective bias in the image-plane analysis rather than changing world truth.
+
 ## Quick commands
 
 ```bash
@@ -51,10 +55,12 @@ Markers are registered in `pyproject.toml` and applied with `pytestmark` in the 
 - `tests/fixtures/synthetic/simple_case.py` defines `SIMPLE_CASE` via `SyntheticCaseSpec`: 1 px = 1 mm (`pixels_per_cm = 10`), horizontal gap (`gap_angle_deg = 0`), stationary camera, 180 frames at 30 fps, 8 `ref_*` + 8 `mov_*` points, opening amplitude 10 mm / period 2 s, sliding amplitude 5 mm / period 3 s, no noise/dropouts.
 - `tests/fixtures/synthetic/angle_cases.py` defines `ANGLE_CASES` as `dataclasses.replace(SIMPLE_CASE, gap_angle_deg=...)` for angles `30`, `45`, `60`, `90`, `-30`, `-45`, `-60`.
 - `tests/fixtures/synthetic/camera_shake_case.py` defines `CAMERA_SHAKE_CASES` for 0° and 45° gaps with `CameraMotionSpec` similarity camera motion (translation x 8 mm / period 1.5 s, translation y 6 mm / period 2 s, rotation 0.6° / period 3 s, zoom 1.5% / period 2 s), identity at `t = 0`.
+- `tests/fixtures/synthetic/static_tilt_case.py` defines `STATIC_TILT_MOTION_CASE` with `WorldCameraSpec(tilt_deg=20, height_mm=1000)` static pinhole perspective projection and known world-plane opening/sliding motion.
 - `tests/synthetic/generator.py` applies gap rotation and camera motion to local base points, writes CSV/config via `write_case`, and returns expected sliding/opening/total/rotation truth (mean-subtracted like the analysis).
 - `tests/e2e/test_synthetic_analysis.py` collects `ALL_CASES = (SIMPLE_CASE, *ANGLE_CASES, *CAMERA_SHAKE_CASES)` and parametrizes each case against both `homography` and `similarity`.
-- Case IDs: `simple`, `angle_30`, `angle_45`, `angle_60`, `angle_90`, `angle_-30`, `angle_-45`, `angle_-60`, `camera_shake_0`, `camera_shake_45`.
-- Each test runs the real CLI as a subprocess (`python -m breakwater_analysis.analysis`), checks exit code 0, result directory existence, every movement row against expected truth with `abs=2e-3` tolerance for mm/degree values and `1e-4` for time, summary has no warnings and no automatic exclusions, and every point-report row has zero error and 100% coverage. Synthetic tests do not snapshot plot files.
+- Case IDs: `simple`, `angle_30`, `angle_45`, `angle_60`, `angle_90`, `angle_-30`, `angle_-45`, `angle_-60`, `camera_shake_0`, `camera_shake_45`. `STATIC_TILT_MOTION_CASE` has its own test and preview ID `static_tilt_motion`.
+- Each parametrized test runs the real CLI as a subprocess (`python -m breakwater_analysis.analysis`), checks exit code 0, result directory existence, every movement row against expected truth with `abs=2e-3` tolerance for mm/degree values and `1e-4` for time, summary has no warnings and no automatic exclusions, and every point-report row has zero error and 100% coverage. Synthetic tests do not snapshot plot files.
+- `test_static_tilted_camera_world_motion_documents_perspective_bias` checks that for the static tilted camera (a) both methods produce identical outputs because reference correction is identity, and (b) both differ from world-plane truth due to perspective bias: current case gives max errors of about `1.58 mm` opening, `0.27 mm` sliding, and `0.005°` rotation. This is a documented limitation of the current image-plane analysis, not a camera-shake difference.
 
 ## Tracked clip01 tests
 
@@ -68,7 +74,9 @@ Markers are registered in `pyproject.toml` and applied with `pytestmark` in the 
 - `tests/conftest.py` registers `--generate-previews` and exposes the `generate_previews` boolean fixture.
 - `test_synthetic_analysis.py` calls `_maybe_generate_previews` after a successful assertion when the flag is true. A module-level set (`PYPREVIEWS_GENERATED`) prevents duplicate rendering when both methods for the same case run in one pytest session.
 - Output per selected case: `build/tests/synthetic/<case-id>/synthetic_points.csv`, `synthetic_config.json`, `preview.png`, and `preview.gif`.
-- `tests/synthetic/visuals/scene.py` is the single source of visual geometry/camera rendering; `static.py` draws the matplotlib preview PNG; `animation.py` renders GIF frames. Preview rendering is for human verification only: tests never compare image pixels, and passing `--generate-previews` simply exercises the renderers and writes the artifacts. PNG file validity (signature/non-empty size) is asserted only by the tracked clip01 regression test.
+- `tests/synthetic/visuals/scene.py` is the single source of visual geometry/camera/projection rendering; `static.py` draws the matplotlib preview PNG; `animation.py` renders GIF frames. For the static tilted case, raw-apparent graphs show the perspective-distorted observation vs world-plane truth.
+- Preview overlays for non-flat perspective cases include a projected world-plane grid at 100 mm spacing (cyan) and a camera-plane nominal grid at 100 mm spacing (`100 px` at 1 px/mm, orange), with grid spacing noted in the preview text/header.
+- Preview rendering is for human verification only: tests never compare image pixels, and passing `--generate-previews` simply exercises the renderers and writes the artifacts. PNG file validity (signature/non-empty size) is asserted only by the tracked clip01 regression test.
 - Do not commit generated files from `build/` or `real_data/`.
 
 ## Adding a synthetic case

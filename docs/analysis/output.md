@@ -55,6 +55,7 @@ The result directory is overwritten on re-run; there is no versioning.
 
 - Tracked points are assumed to lie on a roughly planar surface and each fragment is assumed to behave as a rigid body in that plane.
 - Image coordinates have y pointing down; reported movement is relative to the average over used frames, not an absolute rest state.
+- Synthetic truth is defined as world-plane rigid movement; the current analysis measures image-plane motion with a single scale and does not rectify a tilted reference view. A static tilted-camera synthetic case (20° tilt, 1000 mm height) produces identical homography/similarity results biased from world truth by up to about `1.58 mm` opening and `0.27 mm` sliding.
 - Scale is a single uniform value measured on the reference frame; no lens-distortion, rolling-shutter, or out-of-plane point model exists.
 - The concrete aggregate surface is rough; points sit on stones/patches at slightly different heights and can suffer tracker jitter or slip.
 - Homography extrapolates perspective from the reference-point support to the moving points; with a narrow reference strip far from moving points, extrapolation uncertainty can be much larger than the held-out reference-point uncertainty.

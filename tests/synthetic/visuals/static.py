@@ -10,7 +10,10 @@ import numpy as np
 from tests.synthetic.visuals.scene import (
     camera_active,
     camera_text,
+    grid_text,
     render_scene,
+    world_camera_active,
+    world_camera_text,
 )
 
 
@@ -118,7 +121,9 @@ def render_preview(case, output_path):
     truth = {row["frame"]: row for row in case["expected_movement"]}
     zoom_frame = 1 + round(0.5 * case["fps"])
     active_camera = camera_active(case)
-    show_frame = zoom_frame if active_camera else 1
+    active_world_camera = world_camera_active(case)
+    distortion_active = active_camera or active_world_camera
+    show_frame = zoom_frame if distortion_active else 1
     zoom_name = "mov_3"
     width, height = case["image_size_px"]
     gap_angle = float(case["config"]["gap_angle_deg"])
@@ -143,7 +148,7 @@ def render_preview(case, output_path):
             include_markers=False,
         ))
 
-    if active_camera:
+    if distortion_active:
         fig = plt.figure(figsize=(14, 15), dpi=130)
         gs = fig.add_gridspec(3, 2, hspace=0.32, wspace=0.18)
         ax1 = fig.add_subplot(gs[0, 0])
@@ -162,16 +167,25 @@ def render_preview(case, output_path):
 
     ax1.imshow(background_scene, extent=(0, width, height, 0))
     _draw_points(ax1, by_frame[show_frame], case, labels=True)
+    distortion_label = ""
+    if active_camera:
+        distortion_label = ", similarity camera shake"
+    elif active_world_camera:
+        distortion_label = ", static tilted camera"
     scene_title = (
         f"Synthetic scene at t = {scene_truth['time_s']:.1f} s "
-        f"(gap_angle = {gap_angle:g} deg"
-        + (", similarity camera shake)" if active_camera else ")")
+        f"(gap_angle = {gap_angle:g} deg{distortion_label})"
     )
     _style_scene(ax1, case, scene_title)
     ax1.legend(loc="lower right", fontsize=8, framealpha=0.85)
+    overlay_text = None
     if active_camera:
+        overlay_text = camera_text(case, scene_truth["time_s"])
+    elif active_world_camera:
+        overlay_text = world_camera_text(case) + "\n" + grid_text(case)
+    if overlay_text:
         ax1.text(
-            0.02, 0.98, camera_text(case, scene_truth["time_s"]),
+            0.02, 0.98, overlay_text,
             transform=ax1.transAxes, va="top", fontsize=8,
             bbox=dict(facecolor="white", alpha=0.8, edgecolor="none", pad=2),
         )
@@ -214,26 +228,33 @@ def render_preview(case, output_path):
     _plot_motion(ax3, times, opening, sliding, total,
                  "Known synthetic motion (truth, relative to mean)")
     _plot_path(ax4_truth, sliding, opening,
-               "Known synthetic path (truth)", shared=active_camera)
+               "Known synthetic path (truth)", shared=distortion_active)
 
-    if active_camera:
+    if distortion_active:
         raw_times, raw_sliding, raw_opening, raw_total = _raw_apparent_motion(
             case, by_frame
         )
+        if active_camera:
+            raw_suffix = "includes camera shake"
+        elif active_world_camera:
+            raw_suffix = "includes perspective tilt"
+        else:
+            raw_suffix = ""
         _plot_motion(
             ax3_raw, raw_times, raw_opening, raw_sliding, raw_total,
-            "Uncorrected raw apparent motion (includes camera shake)",
+            f"Uncorrected raw apparent motion ({raw_suffix})",
         )
         _plot_path(
             ax4_raw, raw_sliding, raw_opening,
-            "Raw apparent path (includes camera shake)", shared=True,
+            f"Raw apparent path ({raw_suffix})", shared=True,
         )
 
-    camera_note = (
-        "; similarity camera shake (see animation for live values)"
-        if active_camera
-        else "; stationary camera"
-    )
+    if active_camera:
+        camera_note = "; similarity camera shake (see animation for live values)"
+    elif active_world_camera:
+        camera_note = f"; {world_camera_text(case)}"
+    else:
+        camera_note = "; stationary camera"
     fig.suptitle(
         "Synthetic simple case: 1 px = 1 mm "
         f"(pixels_per_cm = {case['config']['pixels_per_cm']:g}), "
@@ -246,7 +267,7 @@ def render_preview(case, output_path):
         f"(period {case['sliding_period_s']:g} s)",
         fontsize=11, x=0.01, ha="left",
     )
-    fig.subplots_adjust(top=0.90 if active_camera else 0.88)
+    fig.subplots_adjust(top=0.90 if distortion_active else 0.88)
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, dpi=130)
