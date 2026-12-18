@@ -7,8 +7,10 @@ Deeper explanations live in `docs/`:
 - `docs/analysis/theory.md` — measurement model and mathematics.
 - `docs/analysis/architecture_analyze_breakwater.md` — analysis data flow and contracts.
 - `docs/analysis/output.md` — current analysis output files, config, assumptions, and limitations.
+- `docs/analysis/studies/` — empirical validation studies and versioning policy.
 - `docs/extraction/architecture_extract_tracks.md` — Blender export flow and CSV schema.
 - `AGENTS.md` — repository and agent conventions.
+- `CHANGELOG.md` — versioned project change history.
 - `ROADMAP.md` — planned developments only (all other docs describe current state).
 
 ## 1. Project Structure
@@ -20,6 +22,7 @@ breakwater-analysis/
 ├── README.md                       # Install and usage guide
 ├── ARCHITECTURE.md                 # This document
 ├── AGENTS.md                       # Repository/agent conventions
+├── CHANGELOG.md                    # Versioned change history
 ├── ROADMAP.md                      # Planned developments
 ├── docs/                           # Analysis/extraction methodology and current output docs
 ├── tests/                          # E2E tests, tracked fixtures, synthetic generator/visuals

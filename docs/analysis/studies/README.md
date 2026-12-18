@@ -1,0 +1,51 @@
+# Validation studies
+
+This folder records empirical studies of the analysis pipeline. Each study is a separate Markdown file so its history and revalidation status are easy to review. All files here describe current observations unless a study explicitly records a historical comparison or an outdated-version note.
+
+## Truth definition
+
+Synthetic ground truth is always the **real world-plane rigid movement of the two fragments in millimetres**. Camera similarity motion, gap rotation, and perspective projection are observation transforms, not truth. A static tilted camera therefore exposes perspective bias in the image-plane analysis instead of changing world truth.
+
+## Study template
+
+Each study uses the following structure:
+
+- **Question** — what was investigated.
+- **Program version validated** — the version of the package used for validation.
+- **Assumptions and conventions** — model and data assumptions.
+- **Setup and input** — case specs, fixtures, or real clips used.
+- **Expectation** — expected outcome stated before interpreting results.
+- **Observed results** — measured numbers/tables from the current program.
+- **Interpretation** — what the results mean and what they do not prove.
+- **Conclusion and follow-up** — current conclusion and any open questions (planned work belongs in `ROADMAP.md`).
+
+## Program versioning policy
+
+- The package version lives in both `pyproject.toml` and `src/breakwater_analysis/__init__.py`; keep them synchronized and record user-visible changes in `CHANGELOG.md`.
+- While the project is pre-1.0, apply semantic versioning pragmatically:
+  - **MINOR** (`0.x.0`): any change that can alter numerical analysis results, point filtering/exclusion, camera correction, config defaults/keys, output files/schemas, or observations recorded in these studies.
+  - **PATCH** (`0.x.y`): documentation, tests, preview-rendering fixes, refactors, or bug fixes that do not change numerical results or observable contracts.
+  - **MAJOR** (`1.0.0`+): incompatible data/config/output/CLI contract changes once the project reaches a stable contract.
+- Every study records `Program version validated`. When a result-affecting change is made, bump the minor version, rerun the relevant tests/studies, and update the study's validated version (or explicitly mark it stale/pending revalidation).
+- Version bumps do not replace revalidation: passing tests are required before claiming a study matches a new version.
+
+## Current study index
+
+| File | Scope | Program version validated |
+|---|---|---|
+| `01_ideal_synthetic_baseline.md` | Simple and gap-angle synthetic cases, fronto-parallel/static scene | 0.1.0 |
+| `02_similarity_camera_shake.md` | Similarity camera-shake synthetic cases | 0.1.0 |
+| `03_static_tilted_camera.md` | Static tilted camera world-plane truth and perspective bias | 0.1.0 |
+| `04_real_clip01_method_comparison.md` | Real clip 1: homography vs similarity vs initial reference | 0.1.0 |
+| `05_real_clip01_geometry_and_track_quality.md` | Real clip 1: extrapolation, residuals, weights, track quality | 0.1.0 |
+| `06_real_clip_calibration_and_frame_review.md` | Manual review of real clip first frames and calibration fit | 0.1.0 |
+
+## Reproduction
+
+```bash
+uv run pytest -q tests
+uv run pytest -m synthetic -k "static_tilt" --generate-previews
+uv run pytest -m synthetic -k camera_shake --generate-previews
+```
+
+Generated previews and CSVs are written under ignored `build/tests/synthetic/<case-id>/`.

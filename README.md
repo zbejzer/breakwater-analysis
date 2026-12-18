@@ -68,7 +68,7 @@ analyze-breakwater clip01_points.csv [clip02_points.csv ...] \
 
 By default the analysis loads `<blend name>_config.json` beside each CSV (for `clip01_points.csv`, that is `clip01_config.json`); pass `--config` to use a different file for all inputs. Results are written beside the input CSV in a `results_<name>` folder. The analysis can also be run as `python -m breakwater_analysis.analysis`.
 
-See `docs/` and `ARCHITECTURE.md` for methodology and architecture notes, `AGENTS.md` for contributor/agent conventions, and `ROADMAP.md` for planned work.
+See `docs/` and `ARCHITECTURE.md` for methodology and architecture notes, `docs/analysis/studies/` for validation studies, `AGENTS.md` for contributor/agent conventions, `CHANGELOG.md` for version history, and `ROADMAP.md` for planned work.
 
 ## Tests
 

@@ -1,6 +1,6 @@
 # Testing conventions
 
-The suite uses pytest with native markers and selection; there is no custom preview CLI or test-selector switch other than the opt-in `--generate-previews` pytest option.
+The suite uses pytest with native markers and selection; there is no custom preview CLI or test-selector switch other than the opt-in `--generate-previews` pytest option. Empirical results and the program version they were validated against are recorded in `docs/analysis/studies/`.
 
 ## Truth definition
 

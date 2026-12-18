@@ -19,7 +19,9 @@ Detailed documentation lives in `docs/analysis/` and `docs/extraction/`; this fi
 - `docs/analysis/theory.md` — measurement model and mathematics.
 - `docs/analysis/architecture_analyze_breakwater.md` — current analysis data flow.
 - `docs/analysis/output.md` — current analysis output files, input/config contract, assumptions, and limitations.
+- `docs/analysis/studies/` — one Markdown file per validation study (truth definition, setup, expectation, results, conclusion) plus study/versioning conventions in `README.md`.
 - `docs/extraction/architecture_extract_tracks.md` — Blender export flow and CSV schema.
+- `CHANGELOG.md` — versioned record of project changes.
 - `ROADMAP.md` — currently planned developments; this is the only document describing future/not-yet-implemented work.
 
 ## Commands
@@ -70,6 +72,7 @@ Generated synthetic previews/CSVs go under ignored `build/tests/synthetic/<case-
 ## Documentation and code style
 
 - All documentation except `ROADMAP.md` describes the current implemented state of the project. `ROADMAP.md` is the only place for planned or not-yet-implemented work; when implementing a roadmap item, update current-state docs and remove or mark the roadmap item complete.
+- Program versioning: keep `pyproject.toml` and `src/breakwater_analysis/__init__.py` versions synchronized and record changes in `CHANGELOG.md`. Bump the minor version for changes that can alter numerical results, point selection, config/output contracts, or recorded study observations; bump patch for docs/tests/preview-only or non-result changes. Record the validated program version in every study and rerun affected studies before claiming they match a new version.
 - Markdown paragraphs and list items should each occupy a single line; avoid hard-wrapping prose.
 - Keep documentation current when behavior changes, and put detailed design rationale in `docs/` rather than bloating this file.
 - Prefer small, cohesive functions and native library/pytest features over custom reimplementations.
