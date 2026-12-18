@@ -93,3 +93,9 @@ To generate the standard gap-angle variants (`30`, `45`, `60`, `90`, `-30`, `-45
 ```bash
 uv run python tests/synthetic/preview.py --variants
 ```
+
+To generate the similarity camera-shake cases (translation, rotation, zoom) under `build/tests/synthetic/camera_shake/`:
+
+```bash
+uv run python tests/synthetic/preview.py --camera-shake
+```

@@ -8,8 +8,22 @@ horizontal gap and the moving fragment is above it; a case-level
 import csv
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+
+@dataclass(frozen=True)
+class CameraMotionSpec:
+    """Smooth similarity camera shake (all terms zero/identity at t=0)."""
+
+    translation_x_mm: float = 0.0
+    translation_x_period_s: float = 1.0
+    translation_y_mm: float = 0.0
+    translation_y_period_s: float = 1.0
+    rotation_deg: float = 0.0
+    rotation_period_s: float = 1.0
+    zoom: float = 0.0  # fractional scale amplitude, e.g. 0.02 = +/-2%
+    zoom_period_s: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -28,6 +42,25 @@ class SyntheticCaseSpec:
     opening_period_s: float
     sliding_amplitude_mm: float
     sliding_period_s: float
+    camera: CameraMotionSpec = field(default_factory=CameraMotionSpec)
+
+
+def camera_state(camera, t):
+    """Return (tx, ty, zoom_scale, rotation_deg) at time t (seconds)."""
+    get = camera.get if isinstance(camera, dict) else lambda name: getattr(camera, name)
+
+    def wave(amplitude_key, period_key):
+        amplitude = float(get(amplitude_key))
+        if amplitude == 0.0:
+            return 0.0
+        period = float(get(period_key))
+        return amplitude * math.sin(2 * math.pi * t / period)
+
+    tx = wave("translation_x_mm", "translation_x_period_s")
+    ty = wave("translation_y_mm", "translation_y_period_s")
+    rotation_deg = wave("rotation_deg", "rotation_period_s")
+    zoom_scale = 1.0 + wave("zoom", "zoom_period_s")
+    return tx, ty, zoom_scale, rotation_deg
 
 
 def grid_points(xs, ys, prefix):
@@ -54,6 +87,19 @@ def generate_case(spec):
             cy - dx * sin_t + dy * cos_t,
         )
 
+    def project(x, y, t):
+        gx, gy = rotate(x, y)
+        tx, ty, zoom_scale, rotation_deg = camera_state(spec.camera, t)
+        if tx == 0.0 and ty == 0.0 and zoom_scale == 1.0 and rotation_deg == 0.0:
+            return gx, gy
+        theta_cam = math.radians(rotation_deg)
+        cc, sc = math.cos(theta_cam), math.sin(theta_cam)
+        dx, dy = gx - cx, gy - cy
+        return (
+            cx + tx + zoom_scale * (dx * cc + dy * sc),
+            cy + ty + zoom_scale * (-dx * sc + dy * cc),
+        )
+
     rows = []
     truth = []
     for frame in range(1, spec.frame_count + 1):
@@ -68,10 +114,10 @@ def generate_case(spec):
         # moving fragment moves away across the gap (local negative y);
         # sliding is positive along the gap direction (local positive x).
         for name, x, y in spec.ref_points:
-            rx, ry = rotate(x, y)
+            rx, ry = project(x, y, t)
             rows.append([frame, t, name, rx, ry])
         for name, x, y in spec.mov_points:
-            rx, ry = rotate(x + sliding_mm, y - opening_mm)
+            rx, ry = project(x + sliding_mm, y - opening_mm, t)
             rows.append([frame, t, name, rx, ry])
         truth.append((frame, t, sliding_mm, opening_mm))
 
@@ -109,6 +155,7 @@ def generate_case(spec):
         "opening_period_s": spec.opening_period_s,
         "sliding_amplitude_mm": spec.sliding_amplitude_mm,
         "sliding_period_s": spec.sliding_period_s,
+        "camera": asdict(spec.camera),
         "rows": rows,
         "expected_movement": expected_movement,
     }

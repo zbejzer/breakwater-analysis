@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from tests.fixtures.synthetic.angle_cases import ANGLE_CASES
+from tests.fixtures.synthetic.camera_shake_case import CAMERA_SHAKE_CASES
 from tests.fixtures.synthetic.simple_case import SIMPLE_CASE
 from tests.synthetic.generator import generate_case, write_case
 
@@ -97,3 +98,30 @@ def test_synthetic_angle_variants_recover_known_motion(tmp_path, method):
         result_dir = case_dir / f"results_synthetic_points{suffix}"
         assert result_dir.is_dir()
         _assert_matches_truth(result_dir, expected_by_angle[spec.gap_angle_deg])
+
+@pytest.mark.parametrize("method", ["homography", "similarity"])
+def test_similarity_camera_shake_cases_recover_known_motion(tmp_path, method):
+    csv_paths = []
+    expected_by_name = {}
+    for spec in CAMERA_SHAKE_CASES:
+        case = generate_case(spec)
+        case_dir = tmp_path / spec.name
+        case_dir.mkdir()
+        csv_path = case_dir / "synthetic_points.csv"
+        config_path = case_dir / "synthetic_config.json"
+        write_case(case, csv_path, config_path)
+        csv_paths.append(csv_path)
+        expected_by_name[spec.name] = case["expected_movement"]
+
+    completed = _run_analysis(csv_paths, tmp_path, method)
+    assert completed.returncode == 0, (
+        f"analysis CLI failed for camera shake {method} cases:\n"
+        f"stdout:\n{completed.stdout}\nstderr:\n{completed.stderr}"
+    )
+
+    suffix = "" if method == "homography" else "_similarity"
+    for spec in CAMERA_SHAKE_CASES:
+        case_dir = tmp_path / spec.name
+        result_dir = case_dir / f"results_synthetic_points{suffix}"
+        assert result_dir.is_dir()
+        _assert_matches_truth(result_dir, expected_by_name[spec.name])
