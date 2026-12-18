@@ -23,6 +23,11 @@ dev = ["pytest>=8", "pillow>=9"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "synthetic: synthetic known-truth analysis cases",
+    "tracked: tests using committed tracked-data fixtures",
+    "clip01: tests using the tracked clip 1 fixture",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/breakwater_analysis"]

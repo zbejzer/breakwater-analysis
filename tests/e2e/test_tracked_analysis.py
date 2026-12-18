@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = [pytest.mark.tracked, pytest.mark.clip01]
+
 FIXTURE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "tracked" / "clip01"
 CSV_NAME = "clip01_points.csv"
 CONFIG_NAME = "clip01_config.json"
@@ -28,7 +30,7 @@ def _summary_warnings(text):
 
 
 @pytest.mark.parametrize("expected_name, method", EXPECTED_FILES)
-def test_analysis_cli_matches_expected_snapshot(tmp_path, expected_name, method):
+def test_clip01_matches_expected_snapshot(tmp_path, expected_name, method):
     expected = json.loads((FIXTURE_DIR / expected_name).read_text(encoding="utf-8"))
     assert expected["method"] == method
 

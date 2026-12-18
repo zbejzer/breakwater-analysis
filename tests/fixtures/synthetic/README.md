@@ -12,11 +12,11 @@ Generated CSVs, configs, and visual previews are **not committed**. They are gen
 
 ```bash
 # all synthetic cases
-uv run pytest tests/e2e/test_synthetic_analysis.py --generate-previews
+uv run pytest -m synthetic --generate-previews
 
 # selected cases only
-uv run pytest tests/e2e/test_synthetic_analysis.py -k "simple or angle_45" --generate-previews
-uv run pytest tests/e2e/test_synthetic_analysis.py -k camera_shake --generate-previews
+uv run pytest -m synthetic -k "simple or angle_45" --generate-previews
+uv run pytest -m synthetic -k camera_shake --generate-previews
 ```
 
 Generated locations (ignored by git):

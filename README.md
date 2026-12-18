@@ -82,17 +82,25 @@ The current end-to-end tests run the analysis CLI on a tracked real-data fixture
 
 Synthetic case specs live in `tests/fixtures/synthetic/`; tests are parametrized per case with IDs such as `simple`, `angle_30`, `angle_45`, and `camera_shake_0`. Generated data and visual previews are not committed.
 
+Tests are grouped with pytest markers: `synthetic` for generated known-truth cases, `tracked` for real tracked-data fixtures, and `clip01` for tests using the clip 1 tracked fixture.
+
 Generate previews for all synthetic test cases with:
 
 ```bash
-uv run pytest tests/e2e/test_synthetic_analysis.py --generate-previews
+uv run pytest -m synthetic --generate-previews
 ```
 
 Use pytest selection to generate previews only for selected cases, for example:
 
 ```bash
-uv run pytest tests/e2e/test_synthetic_analysis.py -k "simple or angle_45" --generate-previews
-uv run pytest tests/e2e/test_synthetic_analysis.py -k camera_shake --generate-previews
+uv run pytest -m synthetic -k "simple or angle_45" --generate-previews
+uv run pytest -m synthetic -k camera_shake --generate-previews
+```
+
+Run the tracked clip 1 regression tests with:
+
+```bash
+uv run pytest -m clip01
 ```
 
 Outputs are written under the ignored `build/tests/synthetic/<case-id>/` directory with `synthetic_points.csv`, `synthetic_config.json`, `preview.png`, and `preview.gif`.

@@ -12,6 +12,8 @@ from tests.fixtures.synthetic.camera_shake_case import CAMERA_SHAKE_CASES
 from tests.fixtures.synthetic.simple_case import SIMPLE_CASE
 from tests.synthetic.generator import generate_case, write_case
 
+pytestmark = pytest.mark.synthetic
+
 ROOT = Path(__file__).resolve().parents[2]
 PREVIEW_ROOT = ROOT / "build" / "tests" / "synthetic"
 PYPREVIEWS_GENERATED = set()
