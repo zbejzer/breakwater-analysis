@@ -6,8 +6,10 @@ Deeper explanations live in `docs/`:
 
 - `docs/analysis/theory.md` — measurement model and mathematics.
 - `docs/analysis/architecture_analyze_breakwater.md` — analysis data flow and contracts.
-- `docs/analysis/output.md` — clean/diagnostic output design, assumptions, and reliability policy.
+- `docs/analysis/output.md` — current analysis output files, config, assumptions, and limitations.
 - `docs/extraction/architecture_extract_tracks.md` — Blender export flow and CSV schema.
+- `AGENTS.md` — repository and agent conventions.
+- `ROADMAP.md` — planned developments only (all other docs describe current state).
 
 ## 1. Project Structure
 
@@ -17,7 +19,10 @@ breakwater-analysis/
 ├── uv.lock                         # UV lockfile
 ├── README.md                       # Install and usage guide
 ├── ARCHITECTURE.md                 # This document
-├── docs/                           # Analysis/extraction methodology and output design
+├── AGENTS.md                       # Repository/agent conventions
+├── ROADMAP.md                      # Planned developments
+├── docs/                           # Analysis/extraction methodology and current output docs
+├── tests/                          # E2E tests, tracked fixtures, synthetic generator/visuals
 └── src/breakwater_analysis/
     ├── __init__.py                 # Package version
     ├── analysis/                   # Relative-movement analysis
@@ -91,12 +96,13 @@ All state is file-based:
 - Install for use: `uv tool install .` (or `--editable` for development).
 - Project environment: `uv sync`, then `uv run analyze-breakwater ...`.
 - Python requirement: `>=3.9`.
-- Automated tests use pytest (`uv run pytest`); current coverage is end-to-end regression tests of the analysis CLI on a tracked clip-1 fixture for both homography and similarity. Extraction is not covered by automated tests yet.
+- Automated tests use pytest (`uv run pytest`); markers are `synthetic`, `tracked`, and `clip01`. Coverage is end-to-end analysis CLI tests on the tracked clip-1 fixture plus synthetic known-truth cases (simple, gap-angle variants, and similarity camera-shake) for both homography and similarity; synthetic previews are generated with `--generate-previews`.
+- Extraction is not covered by automated tests.
 
 ## 7. Project Identification
 
 Project Name: Breakwater Analysis
-Date of Last Update: 2026-12-16
+Date of Last Update: 2026-12-18
 
 ## 8. Glossary
 

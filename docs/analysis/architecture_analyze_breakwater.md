@@ -129,7 +129,7 @@ These thresholds were chosen from simulations (see §11); they are heuristics.
 
 ## 9. Output files (in `results_<csv stem>[ _similarity]/`)
 
-Note: the target clean/diagnostic output contract is documented in `output.md`; this section describes the current implementation.
+See `output.md` for current output files and `../../ROADMAP.md` for planned clean/diagnostic output changes.
 
 | file | content |
 |---|---|
@@ -147,7 +147,7 @@ The results folder is overwritten on re-run (no versioning).
 
 ## 11. Test status
 
-Tested only on **simulated** data (a planar scene, pinhole camera with hand tilt, height drift and roll, 8+8 points, tracker noise 0.12 px, dropouts, optionally one jumpy reference point and one slipping moving point), comparing the output against the known motion; and on the plumbing with a stand-in `blender`. End-to-end regression tests run the analysis CLI on a trimmed tracked-data fixture for both homography and similarity (`uv run pytest`); they are regression snapshots, not independent physical ground truth.
+Validated on **simulated** data (a planar scene, pinhole camera with hand tilt, height drift and roll, 8+8 points, tracker noise 0.12 px, dropouts, optionally one jumpy reference point and one slipping moving point), comparing output against known motion, and on plumbing with a stand-in `blender`. Automated e2e tests run the analysis CLI on a trimmed tracked clip-1 fixture (regression snapshots, not independent physical ground truth) and on synthetic known-truth cases including gap angles and similarity camera shake for both homography and similarity (`uv run pytest`). Extraction is not covered by automated tests.
 
 ## 12. Known limitations and suspicious spots for review
 
