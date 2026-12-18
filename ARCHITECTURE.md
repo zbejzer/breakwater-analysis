@@ -4,9 +4,10 @@ Breakwater Analysis is a small, pure-Python toolkit with two command-line entry 
 
 Deeper explanations live in `docs/`:
 
-- `docs/theory.md` — measurement model and mathematics.
-- `docs/architecture_analyze_breakwater.md` — analysis data flow and contracts.
-- `docs/architecture_extract_tracks.md` — Blender export flow and CSV schema.
+- `docs/analysis/theory.md` — measurement model and mathematics.
+- `docs/analysis/architecture_analyze_breakwater.md` — analysis data flow and contracts.
+- `docs/analysis/output.md` — clean/diagnostic output design, assumptions, and reliability policy.
+- `docs/extraction/architecture_extract_tracks.md` — Blender export flow and CSV schema.
 
 ## 1. Project Structure
 
@@ -16,7 +17,7 @@ breakwater-analysis/
 ├── uv.lock                         # UV lockfile
 ├── README.md                       # Install and usage guide
 ├── ARCHITECTURE.md                 # This document
-├── docs/                           # Methodology and detailed architecture notes
+├── docs/                           # Analysis/extraction methodology and output design
 └── src/breakwater_analysis/
     ├── __init__.py                 # Package version
     ├── analysis/                   # Relative-movement analysis

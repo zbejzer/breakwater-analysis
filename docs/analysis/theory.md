@@ -1,6 +1,6 @@
 # Theory and methodology: analysis package
 
-Audience: someone who needs to understand **what** is computed and **why**, to judge whether the method is sound. Implementation structure is in `architecture_analyze_breakwater.md`.
+Audience: someone who needs to understand **what** is computed and **why**, to judge whether the method is sound. Implementation structure is in `architecture_analyze_breakwater.md`; output organisation is in `output.md`.
 
 ## 1. The measurement problem
 

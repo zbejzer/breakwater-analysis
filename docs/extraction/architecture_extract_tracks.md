@@ -1,6 +1,6 @@
 # Architecture: extraction package
 
-Audience: a developer or reviewing agent who needs to understand the data flow and structure of the script. For the analysis maths see `theory.md`; for the second script see `architecture_analyze_breakwater.md`.
+Audience: a developer or reviewing agent who needs to understand the data flow and structure of the script. For the analysis maths see `../analysis/theory.md`; for the second script see `../analysis/architecture_analyze_breakwater.md`.
 
 ## 1. Purpose and scope
 

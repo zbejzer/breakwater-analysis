@@ -1,6 +1,6 @@
 # Architecture: analysis package
 
-Audience: a developer or reviewing agent who needs to understand the data flow and structure of the script. The reasoning behind the maths is in `theory.md`; the CSV producer is described in `architecture_extract_tracks.md`.
+Audience: a developer or reviewing agent who needs to understand the data flow and structure of the script. The reasoning behind the maths is in `theory.md`; the CSV producer is described in `../extraction/architecture_extract_tracks.md`.
 
 ## 1. Purpose and scope
 
@@ -24,7 +24,7 @@ Scale and gap angle are read from a JSON config file with keys `pixels_per_cm` (
 
 ## 3. Input contract
 
-CSV with header `frame,time_s,track,x_px,y_px` (see `architecture_extract_tracks.md`). Frames are 1-based Blender clip frames; y points down.
+CSV with header `frame,time_s,track,x_px,y_px` (see `../extraction/architecture_extract_tracks.md`). Frames are 1-based Blender clip frames; y points down.
 
 Track-name rules (`startswith`):
 - `ref_*` points on the reference fragment (at least 6 for homography, 3 for similarity);
@@ -128,6 +128,8 @@ A frame enters the result only if **all active reference points** are tracked (n
 These thresholds were chosen from simulations (see §11); they are heuristics.
 
 ## 9. Output files (in `results_<csv stem>[ _similarity]/`)
+
+Note: the target clean/diagnostic output contract is documented in `output.md`; this section describes the current implementation.
 
 | file | content |
 |---|---|
