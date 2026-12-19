@@ -23,6 +23,8 @@ WORLD_GRID_MM = 100.0
 CAMERA_GRID_MM_NOMINAL = 100.0
 WORLD_GRID_COLOUR = (0, 210, 255)
 CAMERA_GRID_COLOUR = (255, 145, 0)
+WORLD_GRID_WIDTH = 4
+CAMERA_GRID_WIDTH = 2
 
 
 def load_font(size):
@@ -174,21 +176,29 @@ def _draw_world_grid(image, case, time_s):
         x = k * spacing
         a = _map_point(matrix, x, y0)
         b = _map_point(matrix, x, y1)
-        draw.line([a, b], fill=WORLD_GRID_COLOUR, width=1)
+        draw.line([a, b], fill=WORLD_GRID_COLOUR, width=WORLD_GRID_WIDTH)
     for k in range(math.floor(y0 / spacing), math.ceil(y1 / spacing) + 1):
         y = k * spacing
         a = _map_point(matrix, x0, y)
         b = _map_point(matrix, x1, y)
-        draw.line([a, b], fill=WORLD_GRID_COLOUR, width=1)
+        draw.line([a, b], fill=WORLD_GRID_COLOUR, width=WORLD_GRID_WIDTH)
 
 
 def _draw_camera_grid(image, case):
     draw = ImageDraw.Draw(image)
     spacing = camera_grid_spacing_px(case)
     for x in range(spacing, image.width, spacing):
-        draw.line([(x, 0), (x, image.height)], fill=CAMERA_GRID_COLOUR, width=1)
+        draw.line(
+            [(x, 0), (x, image.height)],
+            fill=CAMERA_GRID_COLOUR,
+            width=CAMERA_GRID_WIDTH,
+        )
     for y in range(spacing, image.height, spacing):
-        draw.line([(0, y), (image.width, y)], fill=CAMERA_GRID_COLOUR, width=1)
+        draw.line(
+            [(0, y), (image.width, y)],
+            fill=CAMERA_GRID_COLOUR,
+            width=CAMERA_GRID_WIDTH,
+        )
 
 
 def slab_texture(width, height, tone, seed, large_flecks=0):
@@ -374,6 +384,8 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=None,
             fillcolor=GAP_COLOUR,
         )
     if world_camera_active(case) or perspective_camera_active(case):
+        # Draw the thicker projected world grid first so the camera grid
+        # remains visible on top where the two overlap.
         _draw_world_grid(image, case, time_s)
         _draw_camera_grid(image, case)
     return image

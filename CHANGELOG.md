@@ -2,6 +2,11 @@
 
 All notable project changes are recorded here. Versioning policy is defined in `docs/analysis/studies/README.md`: minor bumps mark result-affecting changes, patch bumps cover non-result fixes/docs/tests/previews, and major bumps are reserved for incompatible contracts.
 
+## [0.2.1] - 2026-12-19
+
+- Adjusted synthetic preview rendering: world grid lines are now 4 px cyan and layered under 2 px orange camera grid lines; added camera translation/tilt path and camera-parameter time-series panels to `preview.png` for dynamic camera cases.
+- Preview-only change; no production analysis behavior or study results changed, so existing studies remain validated against `0.2.0`.
+
 ## [0.2.0] - 2026-12-18
 
 - Added `docs/analysis/real_world_assumptions.md` from real clip-1 raw reference-track analysis: portrait `1080 × 1920 px` at `42.55 px/cm`, `~25 × 45 cm` field, `~15 cm` fragment separation, sliding-dominant relative motion (~2.6–3.3× opening), and measured camera translation/rotation/zoom/perspective ranges.

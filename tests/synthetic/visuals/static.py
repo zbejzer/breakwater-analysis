@@ -7,6 +7,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from tests.synthetic.generator import (
+    camera_state,
+    perspective_camera_state,
+)
 from tests.synthetic.visuals.scene import (
     camera_active,
     camera_text,
@@ -117,6 +121,112 @@ def _plot_path(ax, sliding, opening, title, colour="#6a3d9a", shared=False):
     ax.set_aspect("equal", adjustable="box" if shared else "datalim")
 
 
+def _camera_motion(case):
+    """Return sampled camera path and state data when the camera moves."""
+    if not (camera_active(case) or perspective_camera_active(case)):
+        return None
+    times = [row["time_s"] for row in case["expected_movement"]]
+    if camera_active(case):
+        states = [camera_state(case["camera"], t) for t in times]
+        return {
+            "kind": "similarity",
+            "times": times,
+            "states": states,
+            "path_x": [state[0] for state in states],
+            "path_y": [state[1] for state in states],
+            "x_label": "tx (mm)",
+            "y_label": "ty (mm)",
+            "path_title": "Camera translation path (similarity shake)",
+        }
+    states = [
+        perspective_camera_state(case["perspective_camera"], t) for t in times
+    ]
+    return {
+        "kind": "perspective",
+        "times": times,
+        "states": states,
+        "path_x": [state[0] for state in states],
+        "path_y": [state[1] for state in states],
+        "x_label": "tilt_x (deg)",
+        "y_label": "tilt_y (deg)",
+        "path_title": "Camera tilt path (perspective shake)",
+    }
+
+
+def _plot_camera_path(ax, motion, show_time):
+    times = motion["times"]
+    xs = motion["path_x"]
+    ys = motion["path_y"]
+    ax.plot(xs, ys, color="0.75", linewidth=0.9, zorder=1)
+    time_scatter = ax.scatter(
+        xs, ys, c=times, cmap="viridis", s=7, linewidths=0, zorder=2
+    )
+    show_idx = min(
+        range(len(times)), key=lambda index: abs(times[index] - show_time)
+    )
+    ax.scatter(
+        [xs[0]], [ys[0]], marker="o", s=42, facecolors="white",
+        edgecolors="black", linewidths=0.8, zorder=4,
+    )
+    ax.annotate("t=0", (xs[0], ys[0]), xytext=(5, -12),
+                textcoords="offset points", fontsize=8)
+    ax.scatter(
+        [xs[show_idx]], [ys[show_idx]], marker="*", s=130,
+        color="#d62728", edgecolors="white", linewidths=0.7, zorder=5,
+    )
+    ax.annotate(
+        f"scene t={show_time:.1f} s", (xs[show_idx], ys[show_idx]),
+        xytext=(7, 5), textcoords="offset points", fontsize=8,
+    )
+    ax.set_title(motion["path_title"], loc="left", fontsize=11)
+    ax.set_xlabel(motion["x_label"])
+    ax.set_ylabel(motion["y_label"])
+    ax.grid(alpha=0.25)
+    ax.set_aspect("equal", adjustable="datalim")
+    colorbar = ax.figure.colorbar(
+        time_scatter, ax=ax, fraction=0.046, pad=0.03
+    )
+    colorbar.set_label("time (s)", fontsize=8)
+    colorbar.ax.tick_params(labelsize=7)
+
+
+def _plot_camera_series(ax, motion, show_time):
+    times = motion["times"]
+    states = motion["states"]
+    ax.axvline(show_time, color="0.5", linestyle="--", linewidth=0.9)
+    if motion["kind"] == "similarity":
+        rotation = [state[3] for state in states]
+        zoom_pct = [(state[2] - 1.0) * 100.0 for state in states]
+        rotation_line, = ax.plot(
+            times, rotation, label="rotation (deg)", color="#6a3d9a"
+        )
+        ax.set_ylabel("rotation (deg)", color="#6a3d9a")
+        ax.tick_params(axis="y", labelcolor="#6a3d9a")
+        zoom_axis = ax.twinx()
+        zoom_line, = zoom_axis.plot(
+            times, zoom_pct, label="zoom (%)", color="#2ca02c"
+        )
+        zoom_axis.set_ylabel("zoom (%)", color="#2ca02c")
+        zoom_axis.tick_params(axis="y", labelcolor="#2ca02c")
+        ax.legend(
+            [rotation_line, zoom_line],
+            [rotation_line.get_label(), zoom_line.get_label()],
+            fontsize=8, loc="upper right",
+        )
+        title = "Camera rotation and zoom vs time"
+    else:
+        tilt_x = [state[0] for state in states]
+        tilt_y = [state[1] for state in states]
+        ax.plot(times, tilt_x, label="tilt_x (deg)", color="#1f5fd1")
+        ax.plot(times, tilt_y, label="tilt_y (deg)", color="#d62728")
+        ax.set_ylabel("tilt (deg)")
+        ax.legend(fontsize=8, loc="upper right")
+        title = "Camera tilt vs time"
+    ax.set_title(title, loc="left", fontsize=11)
+    ax.set_xlabel("time (s)")
+    ax.grid(alpha=0.25)
+
+
 def render_preview(case, output_path):
     """Save an annotated visual preview and return its path."""
     by_frame = positions_by_frame(case)
@@ -129,6 +239,7 @@ def render_preview(case, output_path):
     distortion_active = (
         active_camera or active_world_camera or active_perspective_camera
     )
+    camera_motion = _camera_motion(case)
     show_frame = zoom_frame if distortion_active else 1
     zoom_name = "mov_3"
     width, height = case["image_size_px"]
@@ -155,14 +266,18 @@ def render_preview(case, output_path):
         ))
 
     if distortion_active:
-        fig = plt.figure(figsize=(14, 15), dpi=130)
-        gs = fig.add_gridspec(3, 2, hspace=0.32, wspace=0.18)
+        rows = 4 if camera_motion else 3
+        fig = plt.figure(figsize=(14, 18.5 if camera_motion else 15), dpi=130)
+        gs = fig.add_gridspec(rows, 2, hspace=0.32, wspace=0.18)
         ax1 = fig.add_subplot(gs[0, 0])
         ax2 = fig.add_subplot(gs[0, 1])
         ax3 = fig.add_subplot(gs[1, 0])
         ax3_raw = fig.add_subplot(gs[1, 1], sharex=ax3, sharey=ax3)
         ax4_truth = fig.add_subplot(gs[2, 0])
         ax4_raw = fig.add_subplot(gs[2, 1], sharex=ax4_truth, sharey=ax4_truth)
+        if camera_motion:
+            ax_camera_path = fig.add_subplot(gs[3, 0])
+            ax_camera_series = fig.add_subplot(gs[3, 1])
     else:
         fig = plt.figure(figsize=(14, 10), dpi=130)
         gs = fig.add_gridspec(2, 2, hspace=0.28, wspace=0.18)
@@ -267,6 +382,14 @@ def render_preview(case, output_path):
             f"Raw apparent path ({raw_suffix})", shared=True,
         )
 
+    if camera_motion:
+        _plot_camera_path(
+            ax_camera_path, camera_motion, scene_truth["time_s"]
+        )
+        _plot_camera_series(
+            ax_camera_series, camera_motion, scene_truth["time_s"]
+        )
+
     if active_camera:
         camera_note = "; similarity camera shake (see animation for live values)"
     elif active_perspective_camera:
@@ -291,7 +414,9 @@ def render_preview(case, output_path):
         f"(period {case['sliding_period_s']:g} s)",
         fontsize=11, x=0.01, ha="left",
     )
-    fig.subplots_adjust(top=0.90 if distortion_active else 0.88)
+    fig.subplots_adjust(
+        top=0.92 if camera_motion else (0.90 if distortion_active else 0.88)
+    )
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, dpi=130)
