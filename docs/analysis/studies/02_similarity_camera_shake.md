@@ -12,7 +12,6 @@ Do both methods recover world-plane fragment motion when the camera undergoes tr
 - Camera motion is a similarity transform; therefore a fronto-parallel plane observation is mathematically consistent with the similarity camera model.
 - Camera motion follows `../real_world_assumptions.md` and is zero/identity at `t = 0`: translation x 3.0 mm amplitude / 3.0 s period, translation y 3.0 mm amplitude / 4.0 s period, rotation 0.3° amplitude / 5.0 s period, zoom 1.0% amplitude / 6.0 s period (translation converted from mm to pixels with `pixels_per_cm`);
 - World-plane fragment truth and point layout are the simplified real-scale/zoomed simple baseline (landscape `1920 × 1080 px`, `40 px/cm`, horizontal gap, sliding-dominant); no noise/dropouts.
-- The earlier 0.1.0 observation used the old `1000 × 800 px`, `10 px/cm` scene and larger/faster similarity shake (`8/6 mm`, `0.6°`, `1.5%` at `1.5–3 s`); it was revalidated under 0.2.0.
 
 ## Setup and input
 
@@ -39,3 +38,7 @@ Validated against current version 0.2.0:
 The camera similarity transform, sign conventions, and image-to-reference correction work correctly in synthetic fronto-parallel conditions. The slightly larger numerical error for homography is at the CSV-rounding level and not a reliability concern.
 
 This study does not establish behavior under perspective-changing camera motion; that remains planned in `ROADMAP.md`.
+
+## History and rationale
+
+- Version `0.2.0` replaced the earlier `1000 × 800 px`, `10 px/cm` scene and larger/faster shake (`8/6 mm`, `0.6°`, `1.5%` at `1.5–3 s`) with the current rounded real-scale motion and revalidated the case. The old shake was retired as less representative of measured clip-1 hand motion.

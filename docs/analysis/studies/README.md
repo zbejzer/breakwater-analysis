@@ -23,12 +23,13 @@ Each study uses the following structure:
 - **Observed results** — measured numbers/tables from the current program.
 - **Interpretation** — what the results mean and what they do not prove.
 - **Conclusion and follow-up** — current conclusion and any open questions (planned work belongs in `ROADMAP.md`).
+- **History and rationale** — brief bullets explaining superseded choices, why the current form was chosen, and honest deviations from expectations; detailed chronology belongs in git history and `CHANGELOG.md`, with no commit IDs in docs.
 
 ## Pre-registration workflow
 
 1. **Before implementing or running a new study**, add `NN_name.md` with `Status: Pre-registered`, `Question`, `Assumptions and conventions`, `Setup and input`, and `Expected results and pass criteria`. Commit this expectation before observing data where practical.
 2. Implement/run the test, then fill `Observed results`, `Interpretation`, and `Conclusion` without rewriting the pre-registered expectation.
-3. If results contradict the expectation or the hypothesis changes, keep the original expectation visible and add a dated amendment/decision note explaining the revision; do not silently edit history.
+3. If results contradict the expectation or the configuration/hypothesis changes, record the revision and deviation succinctly in the study History and rationale note; detailed chronology is available from git history. Do not silently rewrite current expected criteria to match unexpected results.
 4. Update `Status`, `Program version validated`, the study index, `CHANGELOG.md`, and package version according to the versioning policy.
 
 ## Program versioning policy
@@ -51,7 +52,7 @@ Each study uses the following structure:
 | `04_real_clip01_method_comparison.md` | Real clip 1: homography vs similarity vs initial reference | Validated | 0.1.0 |
 | `05_real_clip01_geometry_and_track_quality.md` | Real clip 1: extrapolation, residuals, weights, track quality | Validated | 0.1.0 |
 | `06_real_clip_calibration_and_frame_review.md` | Manual review of real clip first frames and calibration fit | Validated (manual observation) | 0.1.0 |
-| `07_perspective_camera_shake.md` | Fronto-parallel reference with native 1080p 16:9 landscape horizontal-gap centre-anchored projective shake (Amendment 7 current) | Validated | 0.2.0 |
+| `07_perspective_camera_shake.md` | Fronto-parallel reference with native 1080p 16:9 landscape horizontal-gap centre-anchored realistic perspective shake | Validated | 0.2.0 |
 | `08_perspective_tilt_stress.md` | 20× stronger-tilt perspective stress case (originally 10×) and error-scaling data | Validated | 0.2.0 |
 
 ## Reproduction

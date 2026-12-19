@@ -16,7 +16,7 @@ Do both analysis methods recover known world-plane motion under an ideal station
 
 ## Setup and input
 
-`SIMPLE_CASE` (base gap angle `0°`) and `ANGLE_CASES` (`30`, `45`, `60`, `90`, `-30`, `-45`, `-60` degrees) from `tests/fixtures/synthetic/`. Both `homography` and `similarity` are run through the real analysis CLI (`python -m breakwater_analysis.analysis`) by `tests/e2e/test_synthetic_analysis.py`. The earlier 0.1.0 observations used a `1000 × 800 px`, `10 px/cm` landscape field with 10 mm opening / 5 mm sliding; they were revalidated under the simplified real-scale/zoomed test configuration in 0.2.0.
+`SIMPLE_CASE` (base gap angle `0°`) and `ANGLE_CASES` (`30`, `45`, `60`, `90`, `-30`, `-45`, `-60` degrees) from `tests/fixtures/synthetic/`. Both `homography` and `similarity` are run through the real analysis CLI (`python -m breakwater_analysis.analysis`) by `tests/e2e/test_synthetic_analysis.py`.
 
 ## Expectation
 
@@ -42,3 +42,7 @@ The ideal planar geometry, gap-angle rotation, axis signs, mean-centering conven
 ## Conclusion and follow-up
 
 Use this as the baseline sanity check before adding observation complexity. Perspective and camera-shake studies are recorded separately.
+
+## History and rationale
+
+- Version `0.2.0` replaced the earlier `1000 × 800 px`, `10 px/cm`, opening-dominant geometry (opening `10 mm / 2 s`, sliding `5 mm / 3 s`) with the current real-proportion landscape scene and rounded sliding-dominant motion, then revalidated this baseline. The older independent synthetic conventions were intentionally retired because they did not match measured clip-1 geometry or the finding that sliding dominates opening.
