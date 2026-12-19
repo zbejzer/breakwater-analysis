@@ -2,7 +2,7 @@
 
 This fixture contains **real tracked data**, not synthetic data.
 
-Source: raw `_points.csv` data recorded by the reference extraction script in `real_data/results_Leba_PY_Pirs_Polnocny_drgania_1_09_12_2026_points_old/log_export.txt`, extracted from `Leba_PY_Pirs_Polnocny_drgania_1_09_12_2026.blend`.
+Source: raw track data recorded by the reference extraction script for real clip 1 and extracted from its Blender project; local source files are kept in ignored `real_data/`.
 
 Trimmed: 2.0 s removed from the start and from the end of the original clip.
 

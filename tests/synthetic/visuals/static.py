@@ -11,6 +11,9 @@ from tests.synthetic.visuals.scene import (
     camera_active,
     camera_text,
     grid_text,
+    perspective_camera_active,
+    perspective_camera_text,
+    preview_size,
     render_scene,
     world_camera_active,
     world_camera_text,
@@ -84,9 +87,9 @@ def _style_scene(ax, case, title):
     ax.set_xlim(0, width)
     ax.set_ylim(height, 0)
     ax.set_aspect("equal")
-    ax.set_title(title, loc="left", fontsize=11)
-    ax.set_xlabel("x (px = mm)")
-    ax.set_ylabel("y (px = mm)")
+    ax.set_title(title, loc="left", fontsize=9)
+    ax.set_xlabel("x (px)")
+    ax.set_ylabel("y (px)")
     ax.tick_params(labelsize=8)
 
 
@@ -122,7 +125,10 @@ def render_preview(case, output_path):
     zoom_frame = 1 + round(0.5 * case["fps"])
     active_camera = camera_active(case)
     active_world_camera = world_camera_active(case)
-    distortion_active = active_camera or active_world_camera
+    active_perspective_camera = perspective_camera_active(case)
+    distortion_active = (
+        active_camera or active_world_camera or active_perspective_camera
+    )
     show_frame = zoom_frame if distortion_active else 1
     zoom_name = "mov_3"
     width, height = case["image_size_px"]
@@ -169,24 +175,32 @@ def render_preview(case, output_path):
     _draw_points(ax1, by_frame[show_frame], case, labels=True)
     distortion_label = ""
     if active_camera:
-        distortion_label = ", similarity camera shake"
+        distortion_label = ", similarity shake"
+    elif active_perspective_camera:
+        distortion_label = ", perspective shake"
     elif active_world_camera:
-        distortion_label = ", static tilted camera"
+        distortion_label = ", static tilt"
     scene_title = (
-        f"Synthetic scene at t = {scene_truth['time_s']:.1f} s "
-        f"(gap_angle = {gap_angle:g} deg{distortion_label})"
+        f"Scene t = {scene_truth['time_s']:.1f} s "
+        f"(gap = {gap_angle:g} deg{distortion_label})"
     )
     _style_scene(ax1, case, scene_title)
     ax1.legend(loc="lower right", fontsize=8, framealpha=0.85)
     overlay_text = None
     if active_camera:
         overlay_text = camera_text(case, scene_truth["time_s"])
+    elif active_perspective_camera:
+        overlay_text = (
+            perspective_camera_text(case, scene_truth["time_s"])
+            + "\n"
+            + grid_text(case)
+        )
     elif active_world_camera:
         overlay_text = world_camera_text(case) + "\n" + grid_text(case)
     if overlay_text:
         ax1.text(
             0.02, 0.98, overlay_text,
-            transform=ax1.transAxes, va="top", fontsize=8,
+            transform=ax1.transAxes, va="top", fontsize=7,
             bbox=dict(facecolor="white", alpha=0.8, edgecolor="none", pad=2),
         )
 
@@ -204,15 +218,17 @@ def render_preview(case, output_path):
                                      mutation_scale=13))
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     zoom_title = (
-        f"Zoom on {zoom_name} at t = 0.5 s: "
-        f"opening={zoom_truth['opening_mm']:.1f} mm, "
-        f"sliding={zoom_truth['sliding_mm']:.1f} mm"
+        f"{zoom_name} t=0.5 s: opening={zoom_truth['opening_mm']:.2f} mm, "
+        f"sliding={zoom_truth['sliding_mm']:.2f} mm"
     )
     _style_scene(ax2, case, zoom_title)
-    ax2.set_xlim(cx - 90, cx + 90)
-    ax2.set_ylim(cy + 75, cy - 75)
+    pixels_per_mm = float(case["config"]["pixels_per_cm"]) / 10.0
+    zoom_half_x = max(20, int(round(15.0 * pixels_per_mm)))
+    zoom_half_y = max(15, int(round(10.0 * pixels_per_mm)))
+    ax2.set_xlim(cx - zoom_half_x, cx + zoom_half_x)
+    ax2.set_ylim(cy + zoom_half_y, cy - zoom_half_y)
     zoom_note = "hollow = t=0; filled = t=0.5; yellow arrow = true image shift"
-    if active_camera:
+    if active_camera or active_perspective_camera:
         zoom_note += " (includes camera)"
     ax2.text(
         0.02, 0.04, zoom_note,
@@ -236,6 +252,8 @@ def render_preview(case, output_path):
         )
         if active_camera:
             raw_suffix = "includes camera shake"
+        elif active_perspective_camera:
+            raw_suffix = "includes perspective camera shake"
         elif active_world_camera:
             raw_suffix = "includes perspective tilt"
         else:
@@ -251,13 +269,19 @@ def render_preview(case, output_path):
 
     if active_camera:
         camera_note = "; similarity camera shake (see animation for live values)"
+    elif active_perspective_camera:
+        camera_note = (
+            "; perspective camera shake with fronto-parallel reference frame "
+            "(H0 = identity)"
+        )
     elif active_world_camera:
         camera_note = f"; {world_camera_text(case)}"
     else:
         camera_note = "; stationary camera"
+    pixels_per_cm = float(case["config"]["pixels_per_cm"])
     fig.suptitle(
-        "Synthetic simple case: 1 px = 1 mm "
-        f"(pixels_per_cm = {case['config']['pixels_per_cm']:g}), "
+        f"Synthetic simple case: 1 px = {10.0 / pixels_per_cm:.3f} mm "
+        f"(pixels_per_cm = {pixels_per_cm:g}), "
         f"gap_angle = {case['config']['gap_angle_deg']:g} deg"
         f"{camera_note}, "
         f"{case['frame_count']} frames at {case['fps']} fps, no noise/dropouts\n"

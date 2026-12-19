@@ -2,6 +2,10 @@
 
 This folder records empirical studies of the analysis pipeline. Each study is a separate Markdown file so its history and revalidation status are easy to review. All files here describe current observations unless a study explicitly records a historical comparison or an outdated-version note.
 
+## Real-world assumptions
+
+- `../real_world_assumptions.md` records measured real clip-1 field size, distances, reference-track camera motion, sliding-vs-opening dominance, and the configuration targets used by synthetic tests.
+
 ## Truth definition
 
 Synthetic ground truth is always the **real world-plane rigid movement of the two fragments in millimetres**. Camera similarity motion, gap rotation, and perspective projection are observation transforms, not truth. A static tilted camera therefore exposes perspective bias in the image-plane analysis instead of changing world truth.
@@ -41,13 +45,14 @@ Each study uses the following structure:
 
 | File | Scope | Status | Program version validated |
 |---|---|---|---|
-| `01_ideal_synthetic_baseline.md` | Simple and gap-angle synthetic cases, fronto-parallel/static scene | Validated | 0.1.0 |
-| `02_similarity_camera_shake.md` | Similarity camera-shake synthetic cases | Validated | 0.1.0 |
-| `03_static_tilted_camera.md` | Static tilted camera world-plane truth and perspective bias | Validated | 0.1.0 |
+| `01_ideal_synthetic_baseline.md` | Simple and gap-angle synthetic cases, native 1080p 16:9 landscape horizontal-gap scene | Validated | 0.2.0 |
+| `02_similarity_camera_shake.md` | Simplified real-proportion similarity camera-shake synthetic cases | Validated | 0.2.0 |
+| `03_static_tilted_camera.md` | Static tilted camera perspective bias on native 1080p 16:9 landscape horizontal-gap scene | Validated | 0.2.0 |
 | `04_real_clip01_method_comparison.md` | Real clip 1: homography vs similarity vs initial reference | Validated | 0.1.0 |
 | `05_real_clip01_geometry_and_track_quality.md` | Real clip 1: extrapolation, residuals, weights, track quality | Validated | 0.1.0 |
 | `06_real_clip_calibration_and_frame_review.md` | Manual review of real clip first frames and calibration fit | Validated (manual observation) | 0.1.0 |
-| `07_perspective_camera_shake.md` | Fronto-parallel reference frame with projective camera shake | Pre-registered | Pending |
+| `07_perspective_camera_shake.md` | Fronto-parallel reference with native 1080p 16:9 landscape horizontal-gap centre-anchored projective shake (Amendment 7 current) | Validated | 0.2.0 |
+| `08_perspective_tilt_stress.md` | 20× stronger-tilt perspective stress case (originally 10×) and error-scaling data | Validated | 0.2.0 |
 
 ## Reproduction
 
@@ -55,6 +60,7 @@ Each study uses the following structure:
 uv run pytest -q tests
 uv run pytest -m synthetic -k "static_tilt" --generate-previews
 uv run pytest -m synthetic -k camera_shake --generate-previews
+uv run pytest -m synthetic -k perspective_camera_shake --generate-previews
 ```
 
 Generated previews and CSVs are written under ignored `build/tests/synthetic/<case-id>/`.

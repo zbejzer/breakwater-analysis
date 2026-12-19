@@ -1,7 +1,7 @@
 # Study 01: Ideal synthetic baseline and gap-angle variants
 
 **Status:** Validated
-**Program version validated:** 0.1.0
+**Program version validated:** 0.2.0
 
 ## Question
 
@@ -9,14 +9,14 @@ Do both analysis methods recover known world-plane motion under an ideal station
 
 ## Assumptions and conventions
 
-- Synthetic truth is world-plane rigid motion in millimetres.
-- `pixels_per_cm = 10` gives 1 px = 1 mm at the reference scale.
+- Synthetic truth is world-plane rigid motion in millimetres; test configuration follows `../real_world_assumptions.md`.
+- Image is standard landscape 16:9 `1920 × 1080 px`, `pixels_per_cm = 40` (`4 px/mm`, `0.25 mm/px`), field `48.0 × 27.0 cm` preserving real proportions; previews render natively at `1920 × 1080`; base gap angle `0°` (horizontal; angle cases cover rotated gaps).
 - Camera is stationary and fronto-parallel; there is no perspective tilt, noise, dropout, or tracker slip.
-- 8 `ref_*` + 8 `mov_*` points; 180 frames at 30 fps; opening 10 mm amplitude / 2 s period; sliding 5 mm amplitude / 3 s period; zero rotation.
+- 8 `ref_*` + 8 `mov_*` points on the compact real-scale landscape template; 180 frames at 30 fps; opening 1.0 mm amplitude / 6 s period; sliding 2.5 mm amplitude / 5 s period (sliding-dominant, ratio 2.5, slightly amplified over real clip 1); zero rotation.
 
 ## Setup and input
 
-`SIMPLE_CASE` (gap angle 0°) and `ANGLE_CASES` (`30`, `45`, `60`, `90`, `-30`, `-45`, `-60` degrees) from `tests/fixtures/synthetic/`. Both `homography` and `similarity` are run through the real analysis CLI (`python -m breakwater_analysis.analysis`) by `tests/e2e/test_synthetic_analysis.py`.
+`SIMPLE_CASE` (base gap angle `0°`) and `ANGLE_CASES` (`30`, `45`, `60`, `90`, `-30`, `-45`, `-60` degrees) from `tests/fixtures/synthetic/`. Both `homography` and `similarity` are run through the real analysis CLI (`python -m breakwater_analysis.analysis`) by `tests/e2e/test_synthetic_analysis.py`. The earlier 0.1.0 observations used a `1000 × 800 px`, `10 px/cm` landscape field with 10 mm opening / 5 mm sliding; they were revalidated under the simplified real-scale/zoomed test configuration in 0.2.0.
 
 ## Expectation
 
@@ -24,12 +24,12 @@ Both methods should recover the known sliding, opening, total, and zero rotation
 
 ## Observed results
 
-Validated against current version 0.1.0:
+Validated against current version 0.2.0:
 
 | Group | Method | Max motion error | Max point error | Warnings |
 |---|---|---:|---:|---:|
-| Simple + 7 angle variants | `homography` | 0.000545 mm | 0.000000 mm | 0 |
-| Simple + 7 angle variants | `similarity` | 0.000523 mm | 0.000000 mm | 0 |
+| Simple + 7 angle variants | `homography` | 0.000503 mm | 0.000000 mm | 0 |
+| Simple + 7 angle variants | `similarity` | 0.000503 mm | 0.000000 mm | 0 |
 
 - All 8 cases recover frame/time rows, sliding, opening, total distance, and zero rotation within the `2e-3` test tolerance; errors around `5e-4 mm` are the 3-decimal CSV rounding limit.
 - No automatic exclusions and no warnings occurred in any case.

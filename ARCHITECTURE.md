@@ -7,6 +7,7 @@ Deeper explanations live in `docs/`:
 - `docs/analysis/theory.md` — measurement model and mathematics.
 - `docs/analysis/architecture_analyze_breakwater.md` — analysis data flow and contracts.
 - `docs/analysis/output.md` — current analysis output files, config, assumptions, and limitations.
+- `docs/analysis/real_world_assumptions.md` — measured real-world scene/motion assumptions for test configs.
 - `docs/analysis/studies/` — empirical validation studies and versioning policy.
 - `docs/extraction/architecture_extract_tracks.md` — Blender export flow and CSV schema.
 - `AGENTS.md` — repository and agent conventions.

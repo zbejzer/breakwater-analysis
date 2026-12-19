@@ -36,6 +36,17 @@ class WorldCameraSpec:
 
 
 @dataclass(frozen=True)
+class PerspectiveCameraSpec:
+    """Dynamic pinhole camera tilting around image x/y axes (zero at t=0)."""
+
+    tilt_x_deg: float = 0.0
+    tilt_x_period_s: float = 1.0
+    tilt_y_deg: float = 0.0
+    tilt_y_period_s: float = 1.0
+    height_mm: float = 1000.0
+
+
+@dataclass(frozen=True)
 class SyntheticCaseSpec:
     """Complete specification of one deterministic synthetic planar case."""
 
@@ -53,6 +64,7 @@ class SyntheticCaseSpec:
     sliding_period_s: float
     camera: CameraMotionSpec = field(default_factory=CameraMotionSpec)
     world_camera: Optional[WorldCameraSpec] = None
+    perspective_camera: Optional[PerspectiveCameraSpec] = None
 
 
 def camera_state(camera, t):
@@ -73,6 +85,23 @@ def camera_state(camera, t):
     return tx, ty, zoom_scale, rotation_deg
 
 
+def perspective_camera_state(camera, t):
+    """Return (tilt_x_deg, tilt_y_deg) at time t (zero at t=0)."""
+    get = camera.get if isinstance(camera, dict) else lambda name: getattr(camera, name)
+
+    def wave(amplitude_key, period_key):
+        amplitude = float(get(amplitude_key))
+        if amplitude == 0.0:
+            return 0.0
+        period = float(get(period_key))
+        return amplitude * math.sin(2 * math.pi * t / period)
+
+    return (
+        wave("tilt_x_deg", "tilt_x_period_s"),
+        wave("tilt_y_deg", "tilt_y_period_s"),
+    )
+
+
 def grid_points(xs, ys, prefix):
     """Build numbered track tuples ``(name, x, y)`` on a regular grid."""
     return tuple(
@@ -82,23 +111,40 @@ def grid_points(xs, ys, prefix):
     )
 
 
-def world_projection_matrix(world_camera, image_size_px):
+def world_projection_matrix(world_camera, image_size_px, pixels_per_cm=10.0):
     """Return the 3x3 homography mapping ideal plane pixels to tilted image pixels."""
     width, height = image_size_px
     cx, cy = width / 2.0, height / 2.0
+    pixels_per_mm = pixels_per_cm / 10.0
     tilt = math.radians(world_camera.tilt_deg)
     cos_t, sin_t = math.cos(tilt), math.sin(tilt)
     a = sin_t * cos_t / world_camera.height_mm
-    return (
-        (1.0, -cx * a, cx * a * cy),
-        (0.0, cos_t - cy * a, cy * (1.0 - cos_t + a * cy)),
-        (0.0, -a, 1.0 + a * cy),
+    plane_to_centered_mm = (
+        (1.0 / pixels_per_mm, 0.0, -cx / pixels_per_mm),
+        (0.0, 1.0 / pixels_per_mm, -cy / pixels_per_mm),
+        (0.0, 0.0, 1.0),
+    )
+    tilt_centered = (
+        (1.0, 0.0, 0.0),
+        (0.0, cos_t, 0.0),
+        (0.0, -a, 1.0),
+    )
+    centered_mm_to_image = (
+        (pixels_per_mm, 0.0, cx),
+        (0.0, pixels_per_mm, cy),
+        (0.0, 0.0, 1.0),
+    )
+    return _matmul(
+        centered_mm_to_image,
+        _matmul(tilt_centered, plane_to_centered_mm),
     )
 
 
-def project_world_point(x, y, world_camera, image_size_px):
+def project_world_point(
+    x, y, world_camera, image_size_px, pixels_per_cm=10.0
+):
     """Project an ideal-plane point through the static tilted pinhole camera."""
-    h = world_projection_matrix(world_camera, image_size_px)
+    h = world_projection_matrix(world_camera, image_size_px, pixels_per_cm)
     denominator = h[2][0] * x + h[2][1] * y + h[2][2]
     u = (h[0][0] * x + h[0][1] * y + h[0][2]) / denominator
     v = (h[1][0] * x + h[1][1] * y + h[1][2]) / denominator
@@ -110,6 +156,84 @@ def _matmul(a, b):
         tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3))
         for i in range(3)
     )
+
+
+def _pixel_to_centered_mm_matrix(image_size_px, pixels_per_cm):
+    """Map ideal-plane pixel coordinates to centred plane millimetres."""
+    width, height = image_size_px
+    cx, cy = width / 2.0, height / 2.0
+    px_per_mm = pixels_per_cm / 10.0
+    return (
+        (1.0 / px_per_mm, 0.0, -cx / px_per_mm),
+        (0.0, 1.0 / px_per_mm, -cy / px_per_mm),
+        (0.0, 0.0, 1.0),
+    )
+
+
+def perspective_projection_matrix(
+    perspective_camera, time_s, image_size_px, pixels_per_cm=10.0
+):
+    """3x3 homography for a centre-anchored dynamic perspective tilt.
+
+    The reference pose at t=0 is fronto-parallel and maps plane pixels
+    identically to image pixels at the nominal central scale (1 px = 1 mm
+    when pixels_per_cm = 10). Tilt angles are zero at t=0. At nonzero tilt
+    the pinhole projection is post-translated so the plane/image centre stays
+    fixed, isolating projective/keystone distortion from the global image
+    shift caused by rotating the camera about its optical centre.
+    """
+    tilt_x_deg, tilt_y_deg = perspective_camera_state(perspective_camera, time_s)
+    if tilt_x_deg == 0.0 and tilt_y_deg == 0.0:
+        return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+    width, height = image_size_px
+    cx, cy = width / 2.0, height / 2.0
+    pixels_per_mm = pixels_per_cm / 10.0
+    height_mm = float(perspective_camera.height_mm)
+    focal_px = pixels_per_mm * height_mm
+
+    ax = math.radians(tilt_x_deg)
+    ay = math.radians(tilt_y_deg)
+    cax, sax = math.cos(ax), math.sin(ax)
+    cay, say = math.cos(ay), math.sin(ay)
+    rx = (
+        (1.0, 0.0, 0.0),
+        (0.0, cax, -sax),
+        (0.0, sax, cax),
+    )
+    ry = (
+        (cay, 0.0, say),
+        (0.0, 1.0, 0.0),
+        (-say, 0.0, cay),
+    )
+    q = _matmul(ry, rx)
+    # Camera coordinates of V = P - C with C=(0,0,height) in plane mm:
+    # c = B @ Q^T @ A @ [X, Y, 1]^T, where A raises the plane point to V.
+    q_t = tuple(tuple(q[j][i] for j in range(3)) for i in range(3))
+    b = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, -1.0))
+    a = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, -height_mm))
+    camera_from_plane = _matmul(b, _matmul(q_t, a))
+    t_mm = _pixel_to_centered_mm_matrix(image_size_px, pixels_per_cm)
+    camera_from_pixel = _matmul(camera_from_plane, t_mm)
+    k = ((focal_px, 0.0, cx), (0.0, focal_px, cy), (0.0, 0.0, 1.0))
+    matrix = _matmul(k, camera_from_pixel)
+    norm = matrix[2][2]
+    if abs(norm) > 1e-12:
+        matrix = tuple(
+            tuple(value / norm for value in row) for row in matrix
+        )
+    # Centre-anchor the projection: keep the plane centre at image centre.
+    denom_c = matrix[2][0] * cx + matrix[2][1] * cy + matrix[2][2]
+    u_c = (matrix[0][0] * cx + matrix[0][1] * cy + matrix[0][2]) / denom_c
+    v_c = (matrix[1][0] * cx + matrix[1][1] * cy + matrix[1][2]) / denom_c
+    anchor = ((1.0, 0.0, cx - u_c), (0.0, 1.0, cy - v_c), (0.0, 0.0, 1.0))
+    matrix = _matmul(anchor, matrix)
+    norm = matrix[2][2]
+    if abs(norm) > 1e-12:
+        matrix = tuple(
+            tuple(value / norm for value in row) for row in matrix
+        )
+    return matrix
 
 
 def _transform_point(matrix, x, y):
@@ -136,11 +260,21 @@ def gap_rotation_matrix(gap_angle_deg, image_size_px):
     )
 
 
-def camera_similarity_matrix(camera, t, image_size_px):
+def camera_similarity_matrix(
+    camera, t, image_size_px, pixels_per_cm=10.0
+):
     """3x3 homography for the camera similarity motion around image centre."""
-    tx, ty, zoom_scale, rotation_deg = camera_state(camera, t)
-    if tx == 0.0 and ty == 0.0 and zoom_scale == 1.0 and rotation_deg == 0.0:
+    tx_mm, ty_mm, zoom_scale, rotation_deg = camera_state(camera, t)
+    if (
+        tx_mm == 0.0
+        and ty_mm == 0.0
+        and zoom_scale == 1.0
+        and rotation_deg == 0.0
+    ):
         return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    pixels_per_mm = pixels_per_cm / 10.0
+    tx = tx_mm * pixels_per_mm
+    ty = ty_mm * pixels_per_mm
     width, height = image_size_px
     cx, cy = width / 2.0, height / 2.0
     theta = math.radians(rotation_deg)
@@ -162,13 +296,15 @@ def camera_similarity_matrix(camera, t, image_size_px):
 
 def generate_case(spec):
     """Generate rows, config, metadata, and expected truth for a case spec."""
+    if spec.world_camera is not None and spec.perspective_camera is not None:
+        raise ValueError("Specify either world_camera or perspective_camera, not both")
     h_gap = gap_rotation_matrix(spec.gap_angle_deg, spec.image_size_px)
     if spec.world_camera is not None:
-        h_world = world_projection_matrix(
-            spec.world_camera, spec.image_size_px
+        h_projection = world_projection_matrix(
+            spec.world_camera, spec.image_size_px, spec.pixels_per_cm
         )
     else:
-        h_world = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+        h_projection = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 
     rows = []
     truth = []
@@ -181,17 +317,29 @@ def generate_case(spec):
             2 * math.pi * t / spec.sliding_period_s
         )
         h_camera = camera_similarity_matrix(
-            spec.camera, t, spec.image_size_px
+            spec.camera, t, spec.image_size_px, spec.pixels_per_cm
         )
-        matrix = _matmul(h_camera, _matmul(h_world, h_gap))
-        # 1 px = 1 mm when pixels_per_cm = 10. Opening is positive when the
-        # moving fragment moves away across the gap (local negative y);
-        # sliding is positive along the gap direction (local positive x).
+        if spec.perspective_camera is not None:
+            h_projection = perspective_projection_matrix(
+                spec.perspective_camera,
+                t,
+                spec.image_size_px,
+                spec.pixels_per_cm,
+            )
+        matrix = _matmul(h_camera, _matmul(h_projection, h_gap))
+        pixels_per_mm = spec.pixels_per_cm / 10.0
+        # Opening is positive when the moving fragment moves away across the
+        # gap (local negative y); sliding is positive along the gap direction
+        # (local positive x). Convert physical mm to ideal plane pixels.
         for name, x, y in spec.ref_points:
             rx, ry = _transform_point(matrix, x, y)
             rows.append([frame, t, name, rx, ry])
         for name, x, y in spec.mov_points:
-            rx, ry = _transform_point(matrix, x + sliding_mm, y - opening_mm)
+            rx, ry = _transform_point(
+                matrix,
+                x + sliding_mm * pixels_per_mm,
+                y - opening_mm * pixels_per_mm,
+            )
             rows.append([frame, t, name, rx, ry])
         truth.append((frame, t, sliding_mm, opening_mm))
 
@@ -232,6 +380,11 @@ def generate_case(spec):
         "camera": asdict(spec.camera),
         "world_camera": (
             None if spec.world_camera is None else asdict(spec.world_camera)
+        ),
+        "perspective_camera": (
+            None
+            if spec.perspective_camera is None
+            else asdict(spec.perspective_camera)
         ),
         "truth_space": "world_plane",
         "rows": rows,

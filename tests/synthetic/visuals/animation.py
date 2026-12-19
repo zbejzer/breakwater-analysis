@@ -8,20 +8,29 @@ from tests.synthetic.visuals.scene import (
     camera_text,
     grid_text,
     load_font,
+    perspective_camera_active,
+    perspective_camera_text,
+    preview_size,
     render_scene,
     world_camera_active,
     world_camera_text,
 )
 
 
-def render_animation(case, output_path, size=(1000, 800)):
+def render_animation(case, output_path, size=None):
     """Save an animated GIF of the synthetic scene with live truth values."""
+    if size is None:
+        size = preview_size(case)
     truth = {row["frame"]: row for row in case["expected_movement"]}
-    font = load_font(14)
-    small_font = load_font(10)
+    font = load_font(12 if size[0] < 900 else 14)
+    small_font = load_font(9 if size[0] < 900 else 10)
+    pixels_per_cm = float(case["config"]["pixels_per_cm"])
     active_camera = camera_active(case)
     active_world_camera = world_camera_active(case)
-    distortion_active = active_camera or active_world_camera
+    active_perspective_camera = perspective_camera_active(case)
+    distortion_active = (
+        active_camera or active_world_camera or active_perspective_camera
+    )
 
     # Fixed palette including exact grid/marker colours and a grayscale ramp
     # so grid overlays stay sharp and never collapse into gray GIF pixels.
@@ -52,28 +61,36 @@ def render_animation(case, output_path, size=(1000, 800)):
         draw = ImageDraw.Draw(image, "RGBA")
 
         header = (
-            f"Synthetic simple case | gap = {case['config']['gap_angle_deg']:g} deg | "
-            f"1 px = 1 mm | t = {row['time_s']:4.2f} s | "
-            f"opening = {row['opening_mm']:+6.2f} mm | "
+            f"Synthetic simple | gap = {case['config']['gap_angle_deg']:g} deg | "
+            f"1 px = {10.0 / pixels_per_cm:.3f} mm | t = {row['time_s']:4.2f} s | "
+            f"opening = {row['opening_mm']:+5.2f} mm | "
             f"sliding = {row['sliding_mm']:+5.2f} mm"
         )
-        header_height = 42 if distortion_active else 26
+        header_height = 38 if distortion_active else 24
         draw.rectangle((0, 0, size[0], header_height), fill=(0, 0, 0, 175))
-        draw.text((6, 5), header, fill=(255, 255, 255, 255), font=font)
+        draw.text((6, 3), header, fill=(255, 255, 255, 255), font=font)
         if active_camera:
             draw.text(
-                (6, 23), camera_text(case, row["time_s"]),
+                (6, 20), camera_text(case, row["time_s"]),
+                fill=(255, 217, 47, 255), font=small_font,
+            )
+        elif active_perspective_camera:
+            draw.text(
+                (6, 20),
+                perspective_camera_text(case, row["time_s"])
+                + " | "
+                + grid_text(case),
                 fill=(255, 217, 47, 255), font=small_font,
             )
         elif active_world_camera:
             draw.text(
-                (6, 23), world_camera_text(case) + " | " + grid_text(case),
+                (6, 20), world_camera_text(case) + " | " + grid_text(case),
                 fill=(255, 217, 47, 255), font=small_font,
             )
-        draw.rectangle((0, size[1] - 22, size[0], size[1]),
+        draw.rectangle((0, size[1] - 20, size[0], size[1]),
                        fill=(0, 0, 0, 175))
         draw.text(
-            (6, size[1] - 17),
+            (6, size[1] - 16),
             "hollow circle = t=0; yellow = true shift (on top); blue = ref_*; "
             "red = mov_*; slabs translate with opening/sliding",
             fill=(255, 255, 255, 230), font=small_font,

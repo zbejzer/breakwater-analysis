@@ -90,7 +90,7 @@ Status: planned while analysis implementation remains in one file.
 
 Status: planned.
 
-- Extend synthetic camera tests with inter-frame perspective/tilt camera shake for a fronto-parallel reference frame: pre-registered in `docs/analysis/studies/07_perspective_camera_shake.md`; homography should remove the inter-frame perspective change while similarity shows documented bias. Also account for the static reference-view perspective bias above in separate tilted-reference-view tests.
+- Add tilted-reference-view perspective camera-shake tests after reference-plane rectification/world-plane calibration is implemented; the fronto-parallel reference case is covered by Study 07 (`docs/analysis/studies/07_perspective_camera_shake.md`).
 - Add synthetic noise, dropouts, and deliberately bad/jittery tracks to exercise jitter weighting, automatic exclusion, frame-usability rules, and uncertainty reporting.
 - Consider separate unit tests for pure analysis math as the modularization proceeds.
 - Add optional deterministic visual previews for new cases (via existing `--generate-previews` flag).

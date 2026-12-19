@@ -19,6 +19,7 @@ Detailed documentation lives in `docs/analysis/` and `docs/extraction/`; this fi
 - `docs/analysis/theory.md` — measurement model and mathematics.
 - `docs/analysis/architecture_analyze_breakwater.md` — current analysis data flow.
 - `docs/analysis/output.md` — current analysis output files, input/config contract, assumptions, and limitations.
+- `docs/analysis/real_world_assumptions.md` — measured real-clip assumptions (field area/scale, distances, speeds, camera and relative motion) used to configure synthetic tests.
 - `docs/analysis/studies/` — one Markdown file per validation study (truth definition, setup, expectation, results, conclusion) plus study/versioning conventions in `README.md`.
 - `docs/extraction/architecture_extract_tracks.md` — Blender export flow and CSV schema.
 - `CHANGELOG.md` — versioned record of project changes.

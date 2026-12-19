@@ -5,10 +5,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from tests.synthetic.generator import (
+    PerspectiveCameraSpec,
     WorldCameraSpec,
     camera_similarity_matrix,
     camera_state,
     gap_rotation_matrix,
+    perspective_camera_state,
+    perspective_projection_matrix,
     world_projection_matrix,
 )
 
@@ -57,6 +60,23 @@ def world_camera_text(case):
     )
 
 
+def perspective_camera_active(case):
+    camera = case.get("perspective_camera")
+    if camera is None:
+        return False
+    keys = ("tilt_x_deg", "tilt_y_deg")
+    return any(float(camera.get(key, 0.0)) != 0.0 for key in keys)
+
+
+def perspective_camera_text(case, t):
+    camera = case["perspective_camera"]
+    tilt_x, tilt_y = perspective_camera_state(camera, t)
+    return (
+        f"perspective camera: tilt_x={tilt_x:+.2f} deg, "
+        f"tilt_y={tilt_y:+.2f} deg, height={camera['height_mm']:g} mm"
+    )
+
+
 def camera_grid_spacing_px(case):
     return max(
         1,
@@ -84,6 +104,7 @@ def _total_plane_to_image_matrix(case, time_s):
         ),
         dtype=float,
     )
+    pixels_per_cm = float(case["config"]["pixels_per_cm"])
     if world_camera_active(case):
         world = case["world_camera"]
         spec = WorldCameraSpec(
@@ -91,11 +112,32 @@ def _total_plane_to_image_matrix(case, time_s):
             height_mm=float(world["height_mm"]),
         )
         matrix = np.asarray(
-            world_projection_matrix(spec, case["image_size_px"]), dtype=float
+            world_projection_matrix(
+                spec, case["image_size_px"], pixels_per_cm
+            ),
+            dtype=float,
+        ) @ matrix
+    if case.get("perspective_camera") is not None:
+        camera = case["perspective_camera"]
+        spec = PerspectiveCameraSpec(
+            tilt_x_deg=float(camera["tilt_x_deg"]),
+            tilt_x_period_s=float(camera["tilt_x_period_s"]),
+            tilt_y_deg=float(camera["tilt_y_deg"]),
+            tilt_y_period_s=float(camera["tilt_y_period_s"]),
+            height_mm=float(camera["height_mm"]),
+        )
+        matrix = np.asarray(
+            perspective_projection_matrix(
+                spec,
+                time_s,
+                case["image_size_px"],
+                pixels_per_cm,
+            ),
+            dtype=float,
         ) @ matrix
     return np.asarray(
         camera_similarity_matrix(
-            case["camera"], time_s, case["image_size_px"]
+            case["camera"], time_s, case["image_size_px"], pixels_per_cm
         ),
         dtype=float,
     ) @ matrix
@@ -172,7 +214,15 @@ def slab_texture(width, height, tone, seed, large_flecks=0):
     return image
 
 
-def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
+def preview_size(case):
+    """Return a preview size preserving the case aspect ratio."""
+    width, height = case["image_size_px"]
+    scale = min(1.0, 1920.0 / max(width, height))
+    return (max(1, int(round(width * scale))),
+            max(1, int(round(height * scale))))
+
+
+def render_scene(case, sliding_mm, opening_mm, time_s, size=None,
                  include_markers=False, include_arrows=False,
                  include_base_hollow=False):
     """Render the synthetic scene at one frame in display coordinates.
@@ -180,12 +230,15 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
     This is the single source of visual slab/gap/point/camera/projection
     geometry. The ideal plane scene is rendered on a generously padded work
     canvas, then sampled once through the composed plane-to-image homography
-    (gap rotation + world camera projection + camera similarity), so every
+    (gap rotation + static/dynamic perspective projection + camera similarity), so every
     output pixel comes from the larger ideal picture without border gaps.
     """
+    if size is None:
+        size = preview_size(case)
     width, height = case["image_size_px"]
     scale_x = size[0] / width
     scale_y = size[1] / height
+    pixels_per_mm = float(case["config"]["pixels_per_cm"]) / 10.0
     work_margin = 80
 
     max_radius = int(math.ceil(math.hypot(size[0] / 2, size[1] / 2))) + work_margin
@@ -193,10 +246,15 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
     offset_x = max_radius - size[0] // 2
     offset_y = max_radius - size[1] // 2
 
-    top_base_edge = offset_y + int(round(392 * scale_y))
-    ref_top_edge = offset_y + int(round(408 * scale_y))
-    max_shift_y = int(math.ceil(case["opening_amplitude_mm"] * scale_y)) + 2
-    margin_x = int(math.ceil(case["sliding_amplitude_mm"] * scale_x)) + 2
+    gap_center_y = height / 2.0
+    top_base_edge = offset_y + int(round((gap_center_y - 8.0) * scale_y))
+    ref_top_edge = offset_y + int(round((gap_center_y + 8.0) * scale_y))
+    max_shift_y = int(math.ceil(
+        case["opening_amplitude_mm"] * pixels_per_mm * scale_y
+    )) + 2
+    margin_x = int(math.ceil(
+        case["sliding_amplitude_mm"] * pixels_per_mm * scale_x
+    )) + 2
 
     top_texture = slab_texture(
         work_w + 2 * margin_x,
@@ -211,8 +269,8 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
 
     work = Image.new("RGB", (work_w, work_h), GAP_COLOUR)
     work.paste(bottom_texture, (0, ref_top_edge))
-    opening_px = opening_mm * scale_y
-    sliding_px = sliding_mm * scale_x
+    opening_px = opening_mm * pixels_per_mm * scale_y
+    sliding_px = sliding_mm * pixels_per_mm * scale_x
     paste_y = top_base_edge - int(round(opening_px)) - top_texture.height
     paste_x = -margin_x + int(round(sliding_px))
     work.paste(top_texture, (paste_x, paste_y))
@@ -244,8 +302,12 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
                 fill=REF_COLOUR + (255,),
                 outline=(255, 255, 255, 255),
             )
+        move_px = pixels_per_mm
         for _name, bx0, by0 in case["mov_points"]:
-            px, py = to_work(bx0 + sliding_mm, by0 - opening_mm)
+            px, py = to_work(
+                bx0 + sliding_mm * move_px,
+                by0 - opening_mm * move_px,
+            )
             r = 7
             draw.polygon(
                 [(px, py - r), (px - r, py + r), (px + r, py + r)],
@@ -255,7 +317,10 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
         if include_arrows:
             for _name, bx0, by0 in case["mov_points"]:
                 bx, by = to_work(bx0, by0)
-                cx, cy = to_work(bx0 + sliding_mm, by0 - opening_mm)
+                cx, cy = to_work(
+                    bx0 + sliding_mm * pixels_per_mm,
+                    by0 - opening_mm * pixels_per_mm,
+                )
                 draw.line(
                     [(bx, by), (cx, cy)], fill=ARROW_COLOUR + (255,), width=3
                 )
@@ -308,7 +373,7 @@ def render_scene(case, sliding_mm, opening_mm, time_s, size=(1000, 800),
             resample=Image.Resampling.BICUBIC,
             fillcolor=GAP_COLOUR,
         )
-    if world_camera_active(case):
+    if world_camera_active(case) or perspective_camera_active(case):
         _draw_world_grid(image, case, time_s)
         _draw_camera_grid(image, case)
     return image
